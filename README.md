@@ -10,7 +10,7 @@ Source: <https://github.com/agentic-os-labs/dsh-metasearch>.
 
 ## Requirements
 
-- DeepSeek Harness 0.3.x (`engines.dsh` is `^0.3.0-rc.3`).
+- DeepSeek Harness 0.2.2-rc.1 or newer, below 0.4.0 (`engines.dsh` is `>=0.2.2-rc.1 <0.4.0-0`; verified live on 0.3.0-rc.4).
 - Network access on the first activation, unless the `binary` option points to an existing RustXNG executable.
 - Supported platforms: Windows x64, macOS x64/arm64, Linux x64/arm64.
 
