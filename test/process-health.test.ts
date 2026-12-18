@@ -6,7 +6,7 @@ import { createServer as createNetServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
 import type { SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
-import { startRustxng } from '../src/process.js'
+import { startRustxng } from '../src/backends/rustxng/process.js'
 
 type StartContext = Parameters<typeof startRustxng>[0]
 

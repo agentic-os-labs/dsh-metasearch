@@ -4,7 +4,7 @@ import type { Server } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
-import { startRustxng } from '../src/process.js'
+import { startRustxng } from '../src/backends/rustxng/process.js'
 
 test('stop awaits range exit after terminate failure and does not report stopped', async (t) => {
   const allocator = createNetServer()

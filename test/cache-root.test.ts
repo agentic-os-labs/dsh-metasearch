@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { apply } from '../src/index.js'
-import { RUSTXNG_VERSION } from '../src/binary.js'
+import { RUSTXNG_VERSION } from '../src/backends/rustxng/binary.js'
 
 async function getPort(): Promise<number> {
   const server = createServer()

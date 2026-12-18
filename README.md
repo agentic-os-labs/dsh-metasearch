@@ -1,6 +1,6 @@
 # dsh-metasearch
 
-This bundle adds a DSH-managed metasearch process as the native `web_search` provider. It needs no Docker, Python, or paid search API key. On activation DSH downloads a pinned standalone RustXNG release for the current platform, verifies its SHA-256 checksum, starts it on loopback, waits for `/healthz`, and registers the `dsh-metasearch` search provider. Disabling the bundle kills the process and removes the provider.
+This bundle adds a DSH-managed metasearch process as the native `web_search` provider. It needs no Docker, Python, or paid search API key. The DSH-facing provider is backend-agnostic; the bundled backend is RustXNG. On activation DSH downloads a pinned standalone RustXNG release for the current platform, verifies its SHA-256 checksum, starts it on loopback, waits for `/healthz`, and registers the `dsh-metasearch` search provider. Disabling the bundle kills the process and removes the provider.
 
 ## Install
 
@@ -23,6 +23,12 @@ Plugin metadata is localized for English, Chinese, German, Spanish, French, Japa
 - The default `standard` profile requires no search API keys. `clean` serves only local indexes; `full` adds more providers and may require provider permissions or keys. The bundle does not manage provider keys itself.
 - The runtime is a single binary: no Python, virtual environment, package manager, Python dependencies, Docker, or WSL. The bundle does not ship the binary; it downloads the pinned release. Set `binary` to use an offline or locally built copy instead.
 - `node_modules/` is excluded from Git and package distribution. Runtime downloads go to the DSH cache directory, not the package directory.
+
+## Backend
+
+`MetasearchProvider` in `src/provider.ts` implements DSH's `WebSearchProvider` contract and owns only the provider identity, availability, timeout, cancellation, lifecycle, and error normalization. The actual search is delegated to a `SearchBackend` from `src/backend.ts`, which returns DSH's normalized `WebSearchResult`.
+
+The bundled backend is `RustxngBackend` in `src/backends/rustxng/`. It manages the pinned binary and process, calls the local RustXNG HTTP API, maps its JSON results, and turns transport failures into `WebError`s. To use another search service later, implement `SearchBackend` and change the backend construction in `src/index.ts`; the DSH registration and timeout/cancellation behavior stay unchanged.
 
 ## Use and recover
 

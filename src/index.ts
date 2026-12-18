@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { ensureRustxngBinary } from './binary.js'
-import { startRustxng } from './process.js'
-import type { RustxngRuntime } from './process.js'
-import { RustxngProvider } from './provider.js'
+import { RustxngBackend } from './backends/rustxng/backend.js'
+import { ensureRustxngBinary } from './backends/rustxng/binary.js'
+import { startRustxng } from './backends/rustxng/process.js'
+import type { RustxngRuntime } from './backends/rustxng/process.js'
+import { MetasearchProvider } from './provider.js'
 
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'dsh-metasearch'
@@ -117,7 +118,7 @@ export function apply(ctx: Context, config?: MetasearchConfig): void {
   let runtime: RustxngRuntime | undefined
   let starting: Promise<RustxngRuntime> | undefined
   let unregister: (() => void) | undefined
-  let provider: RustxngProvider | undefined
+  let provider: MetasearchProvider | undefined
   ctx.effect(() => async () => {
     unregister?.()
     lifetime.abort()
@@ -160,14 +161,16 @@ export function apply(ctx: Context, config?: MetasearchConfig): void {
       await runtime.stop()
       return
     }
-    provider = new RustxngProvider({
-      runtime,
+    provider = new MetasearchProvider({
+      backend: new RustxngBackend({
+        runtime,
+        language: resolved.language,
+        safeSearch: resolved.safeSearch,
+        maxResults: resolved.maxResults,
+        maxSnippetChars: resolved.maxSnippetChars,
+        maxResponseBytes: resolved.maxResponseBytes,
+      }),
       requestTimeoutMs: resolved.requestTimeoutMs,
-      maxResults: resolved.maxResults,
-      maxSnippetChars: resolved.maxSnippetChars,
-      maxResponseBytes: resolved.maxResponseBytes,
-      language: resolved.language,
-      safeSearch: resolved.safeSearch,
     })
     unregister = ctx.web.registerSearchProvider(provider)
     if (lifetime.signal.aborted) {

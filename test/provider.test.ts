@@ -4,8 +4,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { WebError } from '@deepseek-ai/dsh-web'
-import { mapRustxngResponse, RustxngProvider } from '../src/provider.js'
-import type { RustxngProviderOptions } from '../src/provider.js'
+import { mapRustxngResponse, RustxngBackend } from '../src/backends/rustxng/backend.js'
+import type { RustxngBackendOptions } from '../src/backends/rustxng/backend.js'
+import { MetasearchProvider } from '../src/provider.js'
 
 /** Start a loopback JSON fixture with an atomically assigned port. */
 async function fixture(
@@ -23,16 +24,18 @@ async function fixture(
   return `http://127.0.0.1:${address.port}`
 }
 
-function providerAt(baseURL: string, overrides: Partial<RustxngProviderOptions> = {}): RustxngProvider {
-  return new RustxngProvider({
-    runtime: { baseURL, isRunning: () => true },
+function providerAt(baseURL: string, overrides: Partial<RustxngBackendOptions> = {}): MetasearchProvider {
+  return new MetasearchProvider({
+    backend: new RustxngBackend({
+      runtime: { baseURL, isRunning: () => true },
+      language: 'en',
+      safeSearch: 1,
+      maxResults: 10,
+      maxSnippetChars: 800,
+      maxResponseBytes: 5_000_000,
+      ...overrides,
+    }),
     requestTimeoutMs: 1_000,
-    maxResults: 10,
-    maxSnippetChars: 800,
-    maxResponseBytes: 5_000_000,
-    language: 'en',
-    safeSearch: 1,
-    ...overrides,
   })
 }
 
@@ -65,7 +68,7 @@ test('reports a generic notice when no sources are returned', () => {
   assert.doesNotMatch(result.content ?? '', /RustXNG|wiby/)
 })
 
-test('returns live RustXNG results through the native provider', async (t) => {
+test('returns backend results through the native provider', async (t) => {
   const baseURL = await fixture(t, (_request, response) => {
     response.writeHead(200, { 'content-type': 'application/json' })
     response.end(JSON.stringify({ results: [{ url: 'https://example.com/docs', title: 'Docs', content: 'Read me' }] }))
@@ -109,12 +112,12 @@ test('enforces the response byte ceiling', async (t) => {
 })
 
 test('rejects oversized URLs and bounds title and date text', () => {
-  assert.throws(() => mapRustxngResponse({ results: [{ url: `https://example.com/${'x'.repeat(2_049)}` }] }, 10, 800, WebError), {
+  assert.throws(() => mapRustxngResponse({ results: [{ url: `https://example.com/${'x'.repeat(2_049)}` }] }, 10, 800), {
     name: 'WebError', code: 'WEB_PROVIDER_ERROR',
   })
   const result = mapRustxngResponse({
     results: [{ url: 'https://example.com', title: '😀'.repeat(600), publishedDate: 'x'.repeat(100) }],
-  }, 10, 800, WebError)
+  }, 10, 800)
   assert.equal(Array.from(result.sources[0].title ?? '').length, 512)
   assert.equal(Array.from(result.sources[0].publishedAt ?? '').length, 64)
   assert.equal(result.sources[0].title?.endsWith('…'), true)
@@ -125,7 +128,7 @@ test('stops projecting after the result and total-size caps', () => {
   const results = Array.from({ length: 200 }, (_, index) => ({
     url: `https://example.com/${index}`, title: 'x'.repeat(500), content: 'y'.repeat(800),
   }))
-  const result = mapRustxngResponse({ results }, 100, 800, WebError)
+  const result = mapRustxngResponse({ results }, 100, 800)
   assert.equal(result.truncated, true)
   const projectedChars = result.sources.reduce((total, source) => total
     + source.url.length + (source.title?.length ?? 0) + (source.snippet?.length ?? 0), 0)
@@ -154,4 +157,20 @@ test('close aborts and awaits an in-flight search', async (t) => {
   await assert.rejects(searching, { name: 'WebError', code: 'WEB_ABORTED' })
   await closing
   assert.equal(provider.inflight.size, 0)
+})
+
+test('can use an arbitrary search backend without RustXNG', async () => {
+  const provider = new MetasearchProvider({
+    backend: {
+      available: () => true,
+      search: async (request) => ({
+        sources: [{ url: 'https://example.com/custom', title: `Custom ${request.query}` }],
+        truncated: false,
+      }),
+    },
+    requestTimeoutMs: 1_000,
+  })
+  const result = await provider.search({ query: 'docs' })
+  assert.equal(result.sources[0].url, 'https://example.com/custom')
+  assert.equal(result.sources[0].title, 'Custom docs')
 })
