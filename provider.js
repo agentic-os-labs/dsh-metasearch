@@ -205,7 +205,7 @@ export class RustxngProvider {
       const response = await fetch(url, {
         method: 'GET',
         redirect: 'error',
-        headers: { accept: 'application/json', 'user-agent': 'dsh-metasearch/2.0.0' },
+        headers: { accept: 'application/json', 'user-agent': 'dsh-metasearch/0.1.0' },
         signal,
       })
       if (!response.ok) {

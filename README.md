@@ -4,7 +4,7 @@ This bundle adds a DSH-managed metasearch process as the native `web_search` pro
 
 ## Install
 
-In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally `dsh-metasearch@2.0.0`). For a local checkout, install the directory instead. On first activation DSH downloads the pinned RustXNG binary; a new session then uses it for `web_search`.
+In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally with a version, for example `dsh-metasearch@0.1.0`). For a local checkout, install the directory instead. On first activation DSH downloads the pinned RustXNG binary; a new session then uses it for `web_search`.
 
 Source: <https://github.com/agentic-os-labs/dsh-metasearch>.
 
