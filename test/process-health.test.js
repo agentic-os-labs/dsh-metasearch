@@ -65,7 +65,7 @@ test('rejects an occupied port before spawning', async (t) => {
   let spawned = false
   const ctx = { subprocess: { spawn() { spawned = true; return fakeHandle() } }, logger: { warn() {} } }
   await assert.rejects(startRustxng(ctx, { executable: 'unused', profile: 'standard', port, startupTimeoutMs: 100 }), {
-    message: `RustXNG port ${port} is already in use`,
+    message: `Metasearch port ${port} is already in use`,
   })
   assert.equal(spawned, false)
 })
@@ -90,7 +90,7 @@ test('rejects a non-RustXNG health body and stops the child', async (t) => {
   }
   t.after(() => new Promise(resolve => server.close(resolve)))
   await assert.rejects(startRustxng(ctx, { executable: 'unused', profile: 'standard', port, startupTimeoutMs: 1_000 }), {
-    message: 'RustXNG health check returned an unexpected response body',
+    message: 'Metasearch health check returned an unexpected response body',
   })
   assert.equal(handle.terminated, true)
   assert.equal(handle.waited, true)

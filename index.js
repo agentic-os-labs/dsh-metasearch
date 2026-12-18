@@ -102,14 +102,14 @@ export function apply(ctx, config) {
     let executable
     if (resolved.binary !== undefined) {
       executable = resolve(resolved.binary)
-      if (!existsSync(executable)) throw new Error(`dsh-metasearch: configured RustXNG binary does not exist at ${executable}`)
+      if (!existsSync(executable)) throw new Error(`dsh-metasearch: configured metasearch binary does not exist at ${executable}`)
     } else {
       executable = await ensureRustxngBinary(ctx, { root: cacheRoot(ctx), signal: lifetime.signal })
     }
     let configPath
     if (resolved.config !== undefined) {
       configPath = resolve(resolved.config)
-      if (!existsSync(configPath)) throw new Error(`dsh-metasearch: configured RustXNG settings file does not exist at ${configPath}`)
+      if (!existsSync(configPath)) throw new Error(`dsh-metasearch: configured metasearch settings file does not exist at ${configPath}`)
     }
     return startRustxng(ctx, {
       executable,
@@ -146,6 +146,6 @@ export function apply(ctx, config) {
     lifetime.abort()
     if (provider !== undefined) await provider.close()
     if (runtime !== undefined) await runtime.stop()
-    if (!wasAborted) ctx.logger.error('dsh-metasearch: RustXNG startup failed', error)
+    if (!wasAborted) ctx.logger.error('dsh-metasearch: metasearch service startup failed', error)
   })
 }

@@ -44,7 +44,7 @@ async function fileMatchesChecksum(path, expected) {
 async function download(ctx, root, signal) {
   const assetName = rustxngAssetName()
   if (assetName === undefined) {
-    throw new Error(`dsh-metasearch: no RustXNG binary is published for ${process.platform}/${process.arch}`)
+    throw new Error(`dsh-metasearch: no metasearch binary is published for ${process.platform}/${process.arch}`)
   }
   const directory = join(root, 'rustxng', RUSTXNG_VERSION)
   const executable = join(directory, process.platform === 'win32' ? 'rustxng.exe' : 'rustxng')
@@ -54,23 +54,23 @@ async function download(ctx, root, signal) {
     if (cached !== undefined && await fileMatchesChecksum(executable, cached)) return executable
   }
 
-  ctx.logger?.info?.(`dsh-metasearch: downloading RustXNG ${RUSTXNG_VERSION} for ${process.platform}/${process.arch}`)
+  ctx.logger?.info?.(`dsh-metasearch: downloading metasearch binary ${RUSTXNG_VERSION} for ${process.platform}/${process.arch}`)
   const timeout = new AbortController()
-  const timer = setTimeout(() => { timeout.abort(new Error('RustXNG download timed out')) }, 600_000)
+  const timer = setTimeout(() => { timeout.abort(new Error('Metasearch download timed out')) }, 600_000)
   const combinedSignal = signal === undefined ? timeout.signal : AbortSignal.any([signal, timeout.signal])
   try {
     const [binaryResponse, checksumResponse] = await Promise.all([
       fetch(`${RELEASE_BASE}/${assetName}`, { redirect: 'follow', signal: combinedSignal }),
       fetch(`${RELEASE_BASE}/${assetName}.sha256`, { redirect: 'follow', signal: combinedSignal }),
     ])
-    if (!binaryResponse.ok) throw new Error(`RustXNG download returned HTTP ${binaryResponse.status}`)
-    if (!checksumResponse.ok) throw new Error(`RustXNG checksum download returned HTTP ${checksumResponse.status}`)
+    if (!binaryResponse.ok) throw new Error(`Metasearch download returned HTTP ${binaryResponse.status}`)
+    if (!checksumResponse.ok) throw new Error(`Metasearch checksum download returned HTTP ${checksumResponse.status}`)
     const expected = parseChecksum(await checksumResponse.text())
-    if (expected === undefined) throw new Error('RustXNG checksum file is malformed')
+    if (expected === undefined) throw new Error('Metasearch checksum file is malformed')
     const bytes = Buffer.from(await binaryResponse.arrayBuffer())
     const actual = sha256(bytes)
-    if (actual !== expected) throw new Error(`RustXNG binary checksum mismatch (expected ${expected}, got ${actual})`)
-    if (signal?.aborted) throw new Error('RustXNG binary download cancelled')
+    if (actual !== expected) throw new Error(`Metasearch binary checksum mismatch (expected ${expected}, got ${actual})`)
+    if (signal?.aborted) throw new Error('Metasearch binary download cancelled')
     await mkdir(directory, { recursive: true, mode: 0o700 })
     const temporary = `${executable}.download`
     await writeFile(temporary, bytes, { mode: 0o755 })
@@ -79,8 +79,8 @@ async function download(ctx, root, signal) {
     if (process.platform !== 'win32') await chmod(executable, 0o755)
     return executable
   } catch (error) {
-    if (signal?.aborted) throw new Error('RustXNG binary download cancelled', { cause: error })
-    if (timeout.signal.aborted) throw new Error('dsh-metasearch: RustXNG binary download timed out', { cause: error })
+    if (signal?.aborted) throw new Error('Metasearch binary download cancelled', { cause: error })
+    if (timeout.signal.aborted) throw new Error('dsh-metasearch: metasearch binary download timed out', { cause: error })
     throw error
   } finally {
     clearTimeout(timer)

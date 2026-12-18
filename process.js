@@ -9,12 +9,12 @@ async function assertPortFree(port) {
     const socket = connect({ host: '127.0.0.1', port })
     const timer = setTimeout(() => {
       socket.destroy()
-      reject(new Error(`RustXNG port ${port} did not respond to a local ownership check`))
+      reject(new Error(`Metasearch port ${port} did not respond to a local ownership check`))
     }, 1_000)
     socket.once('connect', () => {
       clearTimeout(timer)
       socket.destroy()
-      reject(new Error(`RustXNG port ${port} is already in use`))
+      reject(new Error(`Metasearch port ${port} is already in use`))
     })
     socket.once('error', (error) => {
       clearTimeout(timer)
@@ -28,12 +28,12 @@ async function assertPortFree(port) {
 function delay(ms, signal) {
   return new Promise((resolveDelay, reject) => {
     if (signal?.aborted) {
-      reject(new Error('RustXNG startup cancelled'))
+      reject(new Error('Metasearch startup cancelled'))
       return
     }
     const onAbort = () => {
       clearTimeout(timer)
-      reject(new Error('RustXNG startup cancelled'))
+      reject(new Error('Metasearch startup cancelled'))
     }
     const timer = setTimeout(() => {
       signal?.removeEventListener('abort', onAbort)
@@ -120,34 +120,34 @@ export async function startRustxng(ctx, options) {
     for (;;) {
       if (!running) {
         const detail = exitError instanceof Error ? exitError.message : `exit code ${outcome?.exitCode}, signal ${outcome?.signal}`
-        throw new Error(`RustXNG exited before becoming ready: ${detail}`)
+        throw new Error(`Metasearch service exited before becoming ready: ${detail}`)
       }
       if (Date.now() >= deadline) {
-        throw new Error(`RustXNG did not become ready within ${startupTimeoutMs}ms at ${baseURL}/healthz`)
+        throw new Error(`Metasearch service did not become ready within ${startupTimeoutMs}ms at ${baseURL}/healthz`)
       }
       try {
         const healthSignal = signal === undefined
           ? AbortSignal.timeout(1_000)
           : AbortSignal.any([signal, AbortSignal.timeout(1_000)])
         const response = await fetch(`${baseURL}/healthz`, { redirect: 'error', signal: healthSignal })
-        if (!response.ok) throw new Error(`RustXNG health check returned HTTP ${response.status}`)
+        if (!response.ok) throw new Error(`Metasearch health check returned HTTP ${response.status}`)
         const body = await readHealthBody(response)
-        if (signal?.aborted) throw new Error('RustXNG startup cancelled')
-        if (body.trim() !== 'OK') throw new Error('RustXNG health check returned an unexpected response body')
+        if (signal?.aborted) throw new Error('Metasearch startup cancelled')
+        if (body.trim() !== 'OK') throw new Error('Metasearch health check returned an unexpected response body')
         break
       } catch (error) {
         if (signal?.aborted) throw error
-        if (error instanceof Error && error.message.startsWith('RustXNG health check')) throw error
+        if (error instanceof Error && error.message.startsWith('Metasearch health check')) throw error
         // The listener is not ready yet; the process and deadline remain authoritative.
       }
       await delay(250, signal)
     }
-    if (!running) throw new Error('RustXNG exited after becoming ready')
+    if (!running) throw new Error('Metasearch service exited after becoming ready')
   } catch (error) {
     try {
       await stop()
     } catch (cleanupError) {
-      ctx.logger.warn('dsh-metasearch: failed to stop RustXNG after startup failure', cleanupError)
+      ctx.logger.warn('dsh-metasearch: failed to stop the metasearch service after startup failure', cleanupError)
     }
     throw error
   }
@@ -161,7 +161,7 @@ export async function startRustxng(ctx, options) {
 
 /** Read at most four bytes of the RustXNG health response, rejecting larger bodies. */
 async function readHealthBody(response) {
-  if (response.body === null) throw new Error('RustXNG health check returned an empty body')
+  if (response.body === null) throw new Error('Metasearch health check returned an empty body')
   const reader = response.body.getReader()
   const chunks = []
   let total = 0
@@ -171,7 +171,7 @@ async function readHealthBody(response) {
     total += value.byteLength
     if (total > 4) {
       await reader.cancel()
-      throw new Error('RustXNG health check returned an unexpected response body')
+      throw new Error('Metasearch health check returned an unexpected response body')
     }
     chunks.push(value)
   }

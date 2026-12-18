@@ -33,7 +33,7 @@ test('reports an unexpected child startup failure without registering a provider
   }
   assert.equal(registered, false)
   assert.equal(errors.length, 1)
-  assert.match(errors[0][0], /RustXNG startup failed/)
+  assert.match(errors[0][0], /metasearch service startup failed/)
   assert.equal(handle.terminated, true)
   assert.equal(handle.waited, true)
 })
