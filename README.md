@@ -1,0 +1,66 @@
+# dsh-metasearch
+
+This bundle adds a DSH-managed metasearch process as the native `web_search` provider. It needs no Docker, Python, or paid search API key. On activation DSH downloads a pinned standalone RustXNG release for the current platform, verifies its SHA-256 checksum, starts it on loopback, waits for `/healthz`, and registers the `dsh-metasearch` search provider. Disabling the bundle kills the process and removes the provider.
+
+## Install
+
+In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally `dsh-metasearch@2.0.0`). For a local checkout, install the directory instead. On first activation DSH downloads the pinned RustXNG binary; a new session then uses it for `web_search`.
+
+Source: <https://github.com/agentic-os-labs/dsh-metasearch>.
+
+## Requirements
+
+- DeepSeek Harness 0.3.x (`engines.dsh` is `^0.3.0-rc.3`).
+- Network access on the first activation, unless the `binary` option points to an existing RustXNG executable.
+- Supported platforms: Windows x64, macOS x64/arm64, Linux x64/arm64.
+
+## How it works
+
+- The bundle pins RustXNG `0.70.1`. It downloads the matching standalone binary and `.sha256` sidecar from the project's GitHub release, verifies the binary before execution, and caches both under the DSH `cache` category at `$DSH_HOME/cache/dsh-metasearch/rustxng/0.70.1/` (default `~/.dsh/cache/...`). Later activations reuse the verified cache and need no network for the binary. The plugin directory is never written to, so read-only installs work; the cache follows a custom `DSH_HOME`.
+- The process runs as `rustxng --bind 127.0.0.1 --port <port> --profile <profile>`. A `config` option, when set, adds `--config <path>`. Each activation gets a private temporary working directory under the operating system's temp directory, removed when the process stops.
+- The default `standard` profile requires no search API keys. `clean` serves only local indexes; `full` adds more providers and may require provider permissions or keys. The bundle does not manage provider keys itself.
+- The runtime is a single binary: no Python, virtual environment, package manager, Python dependencies, Docker, or WSL. The bundle does not ship the binary; it downloads the pinned release. Set `binary` to use an offline or locally built copy instead.
+- `node_modules/` is excluded from Git and package distribution. Runtime downloads go to the DSH cache directory, not the package directory.
+
+## Use and recover
+
+Start a new session and ask the agent to use `web_search` for current information and citations. DSH waits for `/healthz` before offering the provider.
+
+If the process exits unexpectedly, its provider becomes unavailable. Toggle the **Metasearch** bundle off and on to restart it. Disabling the bundle unregisters the provider, aborts active searches, waits for downloads and operations to settle, then terminates the process and waits for process cleanup.
+
+If download, verification, or startup fails, DSH logs the error and leaves the provider unavailable. Fix the reported cause, then toggle the bundle off and on to retry. A checksum mismatch prevents the downloaded binary from running.
+
+## Configuration and limits
+
+| Field | Default | Meaning |
+|---|---|---|
+| `port` | `18080` | Loopback port for the DSH-managed process |
+| `startupTimeoutMs` | `60000` | Maximum wait for `/healthz` during activation, up to `2147483647` |
+| `requestTimeoutMs` | `20000` | Maximum time for one search request, up to `2147483647` |
+| `maxResults` | `10` | Maximum sources returned per search |
+| `maxSnippetChars` | `800` | Maximum characters in one source snippet |
+| `maxResponseBytes` | `5000000` | Maximum bytes read from one search response |
+| `language` | `en` | Language passed to the search request |
+| `safeSearch` | `1` | Safe-search level: `0`, `1`, or `2` |
+| `profile` | `standard` | `standard`, `clean`, or `full` |
+| `binary` | (unset) | Absolute path to an existing RustXNG executable; skips download and checksum verification |
+| `config` | (unset) | Absolute path to a RustXNG TOML or YAML settings file, passed as `--config` |
+
+Queries go from the local process to its enabled upstream providers. Those providers can rate-limit, return errors, or change results. The `standard` profile requires no API key; `full` can include providers with separate terms or credentials set in a `config` file. Engine-error metadata is returned as search context when present.
+
+This bundle changes only the native search provider. The existing HTTP fetch provider and Browser MCP remain separate.
+
+## Development
+
+The tests import `@deepseek-ai/dsh-web`, which is declared as both a peer and a development dependency. Install it before running the suite:
+
+```powershell
+pnpm install
+pnpm test
+```
+
+`pnpm test` runs `node --test test/*.test.js`.
+
+## License
+
+The plugin is MIT licensed. RustXNG is downloaded at runtime under its own AGPL-3.0 license; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

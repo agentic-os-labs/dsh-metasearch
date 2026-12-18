@@ -1,0 +1,8 @@
+- insert:
+    - id: web-search-metasearch
+      name: 'dsh-metasearch'
+
+- id: web
+  config:
+    searchProvider: dsh-metasearch
+    fetchProvider: http

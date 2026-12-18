@@ -1,0 +1,59 @@
+{
+  "name": "dsh-metasearch",
+  "version": "2.0.0",
+  "description": "DSH-managed metasearch with no Docker, Python, or paid search API key",
+  "license": "MIT",
+  "author": "Agentic OS Labs",
+  "keywords": [
+    "deepseek",
+    "dsh",
+    "dsh-plugin",
+    "metasearch",
+    "search",
+    "rustxng"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agentic-os-labs/dsh-metasearch.git"
+  },
+  "homepage": "https://github.com/agentic-os-labs/dsh-metasearch#readme",
+  "bugs": {
+    "url": "https://github.com/agentic-os-labs/dsh-metasearch/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "binary.js",
+    "process.js",
+    "provider.js",
+    "cordis.patch.yml",
+    "LICENSE",
+    "locale/*.json",
+    "README.md",
+    "icon.svg",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-web": "^0.3.0-rc.3"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-web": "0.3.0-rc.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

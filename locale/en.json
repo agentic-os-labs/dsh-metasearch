@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Metasearch",
+    "description": "Adds a DSH-managed metasearch process as the native web_search provider. No Docker, Python, or paid search API key is required. The service binary is downloaded and SHA-256 verified on first activation, then run locally. Queries go to its enabled upstream providers, which can rate-limit or return errors. Disabling the bundle stops the process and removes the provider."
+  }
+}

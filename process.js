@@ -1,0 +1,185 @@
+import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { connect } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+/** Fail before spawning when another process already accepts the configured port. */
+async function assertPortFree(port) {
+  await new Promise((resolvePort, reject) => {
+    const socket = connect({ host: '127.0.0.1', port })
+    const timer = setTimeout(() => {
+      socket.destroy()
+      reject(new Error(`RustXNG port ${port} did not respond to a local ownership check`))
+    }, 1_000)
+    socket.once('connect', () => {
+      clearTimeout(timer)
+      socket.destroy()
+      reject(new Error(`RustXNG port ${port} is already in use`))
+    })
+    socket.once('error', (error) => {
+      clearTimeout(timer)
+      if (error.code === 'ECONNREFUSED') resolvePort()
+      else reject(error)
+    })
+  })
+}
+
+/** Wait between startup health checks, honoring plugin cancellation. */
+function delay(ms, signal) {
+  return new Promise((resolveDelay, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('RustXNG startup cancelled'))
+      return
+    }
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(new Error('RustXNG startup cancelled'))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolveDelay()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/**
+ * Start RustXNG through DSH's subprocess service in a private OS temporary
+ * directory and wait for `/healthz`.
+ * The returned runtime reports unexpected exit and has one idempotent stop operation.
+ */
+export async function startRustxng(ctx, options) {
+  const { executable, port, profile, configPath, startupTimeoutMs, signal } = options
+  const baseURL = `http://127.0.0.1:${port}`
+  await assertPortFree(port)
+  const cwd = await mkdtemp(join(tmpdir(), 'dsh-metasearch-'))
+  const temporaryDirectory = join(cwd, 'tmp')
+  try {
+    await mkdir(temporaryDirectory, { recursive: true, mode: 0o700 })
+    await chmod(temporaryDirectory, 0o700)
+  } catch (error) {
+    await rm(cwd, { recursive: true, force: true })
+    throw error
+  }
+  const argv = [executable, '--bind', '127.0.0.1', '--port', String(port), '--profile', profile]
+  if (configPath !== undefined) argv.push('--config', configPath)
+  let handle
+  try {
+    handle = ctx.subprocess.spawn({
+      argv,
+      cwd,
+      env: {
+        TMPDIR: temporaryDirectory,
+        TEMP: temporaryDirectory,
+        TMP: temporaryDirectory,
+      },
+      stdio: { stdin: 'ignore', stdout: { maxBytes: 65_536 }, stderr: { maxBytes: 65_536 } },
+      graceMs: 5_000,
+      signal,
+    })
+  } catch (error) {
+    await rm(cwd, { recursive: true, force: true })
+    throw error
+  }
+  let running = true
+  let stopped = false
+  let outcome
+  let exitError
+  void handle.done.then(
+    (value) => { running = false; outcome = value },
+    (error) => { running = false; exitError = error },
+  )
+  let stopPromise
+  const stop = () => {
+    stopPromise ??= (async () => {
+      let failure
+      try {
+        try {
+          handle.terminate()
+        } catch (error) {
+          failure = error
+        }
+        const [direct, range] = await Promise.allSettled([handle.done, handle.waitForExit()])
+        if (failure === undefined && direct.status === 'rejected') failure = direct.reason
+        if (failure === undefined && range.status === 'rejected') failure = range.reason
+      } catch (error) {
+        if (failure === undefined) failure = error
+      }
+      try {
+        await rm(cwd, { recursive: true, force: true })
+      } catch (error) {
+        ctx.logger?.warn?.('dsh-metasearch: failed to remove temporary directory', error)
+      }
+      if (failure !== undefined) throw failure
+      stopped = true
+    })()
+    return stopPromise
+  }
+  try {
+    const deadline = Date.now() + startupTimeoutMs
+    for (;;) {
+      if (!running) {
+        const detail = exitError instanceof Error ? exitError.message : `exit code ${outcome?.exitCode}, signal ${outcome?.signal}`
+        throw new Error(`RustXNG exited before becoming ready: ${detail}`)
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`RustXNG did not become ready within ${startupTimeoutMs}ms at ${baseURL}/healthz`)
+      }
+      try {
+        const healthSignal = signal === undefined
+          ? AbortSignal.timeout(1_000)
+          : AbortSignal.any([signal, AbortSignal.timeout(1_000)])
+        const response = await fetch(`${baseURL}/healthz`, { redirect: 'error', signal: healthSignal })
+        if (!response.ok) throw new Error(`RustXNG health check returned HTTP ${response.status}`)
+        const body = await readHealthBody(response)
+        if (signal?.aborted) throw new Error('RustXNG startup cancelled')
+        if (body.trim() !== 'OK') throw new Error('RustXNG health check returned an unexpected response body')
+        break
+      } catch (error) {
+        if (signal?.aborted) throw error
+        if (error instanceof Error && error.message.startsWith('RustXNG health check')) throw error
+        // The listener is not ready yet; the process and deadline remain authoritative.
+      }
+      await delay(250, signal)
+    }
+    if (!running) throw new Error('RustXNG exited after becoming ready')
+  } catch (error) {
+    try {
+      await stop()
+    } catch (cleanupError) {
+      ctx.logger.warn('dsh-metasearch: failed to stop RustXNG after startup failure', cleanupError)
+    }
+    throw error
+  }
+
+  return {
+    baseURL,
+    isRunning: () => running && !stopped,
+    stop,
+  }
+}
+
+/** Read at most four bytes of the RustXNG health response, rejecting larger bodies. */
+async function readHealthBody(response) {
+  if (response.body === null) throw new Error('RustXNG health check returned an empty body')
+  const reader = response.body.getReader()
+  const chunks = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > 4) {
+      await reader.cancel()
+      throw new Error('RustXNG health check returned an unexpected response body')
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(bytes)
+}

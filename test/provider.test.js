@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { test } from 'node:test'
+import { WebError } from '@deepseek-ai/dsh-web'
+import { mapRustxngResponse, RustxngProvider } from '../provider.js'
+
+/** Start a loopback JSON fixture with an atomically assigned port. */
+async function fixture(t, handler) {
+  const server = createServer(handler)
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  t.after(() => new Promise((resolve) => { server.close(() => { resolve() }) }))
+  const address = server.address()
+  return `http://127.0.0.1:${address.port}`
+}
+
+function providerAt(baseURL, overrides = {}) {
+  return new RustxngProvider({
+    runtime: { baseURL, isRunning: () => true },
+    requestTimeoutMs: 1_000,
+    maxResults: 10,
+    maxSnippetChars: 800,
+    maxResponseBytes: 5_000_000,
+    language: 'en',
+    safeSearch: 1,
+    ...overrides,
+  })
+}
+
+test('maps, deduplicates, caps, and reports engine errors', () => {
+  const result = mapRustxngResponse({
+    results: [
+      { url: 'https://example.com/a', title: 'A', content: 'one two three four', publishedDate: '2026-12-12' },
+      { url: 'https://example.com/a', title: 'duplicate' },
+      { url: 'https://example.com/b', title: 'B', content: 'third' },
+      { url: 'https://example.com/c', title: 'C', content: 'fourth' },
+    ],
+    unresponsive_engines: [['wikidata', 'timeout']],
+  }, 2, 8)
+  assert.equal(result.sources.length, 2)
+  assert.equal(result.truncated, true)
+  assert.equal(result.sources[0].snippet, 'one two…')
+  assert.equal(result.sources[0].publishedAt, '2026-12-12')
+  assert.match(result.content, /wikidata: timeout/)
+})
+
+test('accepts legacy engine-error objects', () => {
+  const result = mapRustxngResponse({ results: [], errors: [{ engine: 'bing', error: 'rate limited' }] }, 10, 800)
+  assert.match(result.content, /bing: rate limited/)
+})
+
+test('returns live RustXNG results through the native provider', async (t) => {
+  const baseURL = await fixture(t, (_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ results: [{ url: 'https://example.com/docs', title: 'Docs', content: 'Read me' }] }))
+  })
+  const result = await providerAt(baseURL).search({ query: 'docs', maxResults: 5 })
+  assert.equal(result.sources[0].url, 'https://example.com/docs')
+  assert.equal(result.sources[0].snippet, 'Read me')
+})
+
+test('classifies JSON denial as provider misconfiguration', async (t) => {
+  const baseURL = await fixture(t, (_request, response) => {
+    response.writeHead(403)
+    response.end()
+  })
+  await assert.rejects(providerAt(baseURL).search({ query: 'docs' }), { name: 'WebError', code: 'WEB_PROVIDER_MISCONFIGURED' })
+})
+
+test('rejects malformed responses and unavailable processes', async (t) => {
+  const baseURL = await fixture(t, (_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end('{}')
+  })
+  await assert.rejects(providerAt(baseURL).search({ query: 'docs' }), (error) => {
+    assert.ok(error instanceof WebError)
+    assert.equal(error.name, 'WebError')
+    assert.equal(error.code, 'WEB_PROVIDER_ERROR')
+    return true
+  })
+  const stopped = new RustxngProvider({ runtime: { baseURL, isRunning: () => false } })
+  await assert.rejects(stopped.search({ query: 'docs' }), { name: 'WebError', code: 'WEB_PROVIDER_UNAVAILABLE' })
+})
+
+test('enforces the response byte ceiling', async (t) => {
+  const baseURL = await fixture(t, (_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ results: [{ url: 'https://example.com', content: 'x'.repeat(100) }] }))
+  })
+  await assert.rejects(providerAt(baseURL, { maxResponseBytes: 16 }).search({ query: 'docs' }), {
+    name: 'WebError', code: 'WEB_PROVIDER_ERROR', message: 'RustXNG response exceeds the maximum of 16 bytes',
+  })
+})
+
+test('rejects oversized URLs and bounds title and date text', () => {
+  assert.throws(() => mapRustxngResponse({ results: [{ url: `https://example.com/${'x'.repeat(2_049)}` }] }, 10, 800, WebError), {
+    name: 'WebError', code: 'WEB_PROVIDER_ERROR',
+  })
+  const result = mapRustxngResponse({
+    results: [{ url: 'https://example.com', title: '😀'.repeat(600), publishedDate: 'x'.repeat(100) }],
+  }, 10, 800, WebError)
+  assert.equal(Array.from(result.sources[0].title).length, 512)
+  assert.equal(Array.from(result.sources[0].publishedAt).length, 64)
+  assert.equal(result.sources[0].title.endsWith('…'), true)
+  assert.equal(result.sources[0].publishedAt.endsWith('…'), true)
+})
+
+test('stops projecting after the result and total-size caps', () => {
+  const results = Array.from({ length: 200 }, (_, index) => ({
+    url: `https://example.com/${index}`, title: 'x'.repeat(500), content: 'y'.repeat(800),
+  }))
+  const result = mapRustxngResponse({ results }, 100, 800, WebError)
+  assert.equal(result.truncated, true)
+  const projectedChars = result.sources.reduce((total, source) => total
+    + source.url.length + (source.title?.length ?? 0) + (source.snippet?.length ?? 0), 0)
+  assert.ok(projectedChars <= 100_000)
+  assert.ok(result.sources.length < 100)
+})
+
+test('preserves caller cancellation', async () => {
+  const controller = new AbortController()
+  controller.abort()
+  await assert.rejects(providerAt('http://127.0.0.1:1').search({ query: 'docs' }, controller.signal), {
+    name: 'WebError', code: 'WEB_ABORTED',
+  })
+})
+
+test('close aborts and awaits an in-flight search', async (t) => {
+  let requestSeen = false
+  const baseURL = await fixture(t, (request, response) => {
+    requestSeen = true
+    request.on('close', () => { response.destroy() })
+  })
+  const provider = providerAt(baseURL)
+  const searching = provider.search({ query: 'held' })
+  while (!requestSeen) await new Promise(resolve => setTimeout(resolve, 5))
+  const closing = provider.close()
+  await assert.rejects(searching, { name: 'WebError', code: 'WEB_ABORTED' })
+  await closing
+  assert.equal(provider.inflight.size, 0)
+})
