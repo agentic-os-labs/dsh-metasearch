@@ -7,7 +7,7 @@ import { join } from 'node:path'
 export const RUSTXNG_VERSION = '0.70.1'
 const RELEASE_BASE = `https://github.com/RustXNG/RustXNG/releases/download/v${RUSTXNG_VERSION}`
 
-const TARGETS = Object.freeze({
+const TARGETS: Readonly<Record<string, string>> = Object.freeze({
   'win32-x64': 'x86_64-pc-windows-msvc.exe',
   'darwin-x64': 'x86_64-apple-darwin',
   'darwin-arm64': 'aarch64-apple-darwin',
@@ -15,25 +15,32 @@ const TARGETS = Object.freeze({
   'linux-arm64': 'aarch64-unknown-linux-gnu',
 })
 
-const pendingDownloads = new Map()
+const pendingDownloads = new Map<string, Promise<string>>()
+
+/** Bare-minimum logging surface used while downloading. */
+export interface BinaryContext {
+  readonly logger?: {
+    info?(message: string): void
+  }
+}
 
 /** Release asset name for the current (or supplied) platform and architecture. */
-export function rustxngAssetName(platform = process.platform, arch = process.arch, version = RUSTXNG_VERSION) {
+export function rustxngAssetName(platform = process.platform, arch = process.arch, version = RUSTXNG_VERSION): string | undefined {
   const target = TARGETS[`${platform}-${arch}`]
   return target === undefined ? undefined : `rustxng-v${version}-${target}`
 }
 
 /** Parse the first SHA-256 token from a release sidecar file. */
-export function parseChecksum(text) {
+export function parseChecksum(text: string): string | undefined {
   const match = /^\s*([a-f0-9]{64})\b/im.exec(text)
   return match?.[1].toLowerCase()
 }
 
-function sha256(bytes) {
+function sha256(bytes: string | Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
-async function fileMatchesChecksum(path, expected) {
+async function fileMatchesChecksum(path: string, expected: string): Promise<boolean> {
   try {
     return sha256(await readFile(path)) === expected
   } catch (_unreadable) {
@@ -41,7 +48,7 @@ async function fileMatchesChecksum(path, expected) {
   }
 }
 
-async function download(ctx, root, signal) {
+async function download(ctx: BinaryContext, root: string, signal: AbortSignal | undefined): Promise<string> {
   const assetName = rustxngAssetName()
   if (assetName === undefined) {
     throw new Error(`dsh-metasearch: no metasearch binary is published for ${process.platform}/${process.arch}`)
@@ -88,7 +95,7 @@ async function download(ctx, root, signal) {
 }
 
 /** Download, verify, and return the pinned RustXNG executable for this platform. */
-export function ensureRustxngBinary(ctx, { root, signal }) {
+export function ensureRustxngBinary(ctx: BinaryContext, { root, signal }: { root: string; signal?: AbortSignal }): Promise<string> {
   let pending = pendingDownloads.get(root)
   if (pending === undefined) {
     pending = download(ctx, root, signal)

@@ -4,7 +4,7 @@ This bundle adds a DSH-managed metasearch process as the native `web_search` pro
 
 ## Install
 
-In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally with a version, for example `dsh-metasearch@0.1.0`). For a local checkout, install the directory instead. On first activation DSH downloads the pinned RustXNG binary; a new session then uses it for `web_search`.
+In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally with a version, for example `dsh-metasearch@0.1.0`). For a local checkout, run `pnpm install && pnpm build` first, then install the directory. On first activation DSH downloads the pinned RustXNG binary; a new session then uses it for `web_search`.
 
 Source: <https://github.com/agentic-os-labs/dsh-metasearch>.
 
@@ -52,14 +52,15 @@ This bundle changes only the native search provider. The existing HTTP fetch pro
 
 ## Development
 
-The tests import `@deepseek-ai/dsh-web`, which is declared as both a peer and a development dependency. Install it before running the suite:
+The plugin is written in TypeScript under `src/` and compiled to `lib/` with `tsc`. DSH loads the compiled `lib/index.js`, so build before installing a local checkout:
 
 ```powershell
 pnpm install
+pnpm build
 pnpm test
 ```
 
-`pnpm test` runs `node --test test/*.test.js`.
+`pnpm test` compiles the tests to `.test-build/` and runs them with Node's test runner. `pnpm typecheck` performs a type-only check. `@deepseek-ai/dsh-web` and `@deepseek-ai/dsh-subprocess` are development dependencies for types; `@deepseek-ai/dsh-web` is also the runtime peer.
 
 ## License
 

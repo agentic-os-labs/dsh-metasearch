@@ -21,20 +21,27 @@
     "url": "https://github.com/agentic-os-labs/dsh-metasearch/issues"
   },
   "type": "module",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && node --test .test-build/test/*.test.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "prepack": "tsc -p tsconfig.json"
   },
   "exports": {
-    ".": "./index.js",
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
-    "index.js",
-    "binary.js",
-    "process.js",
-    "provider.js",
+    "lib/**/*.js",
+    "lib/**/*.js.map",
+    "lib/**/*.d.ts",
     "cordis.patch.yml",
     "LICENSE",
     "locale/*.json",
@@ -49,7 +56,11 @@
     "@deepseek-ai/dsh-web": "^0.2.2-rc.1 || ^0.2.3-0 || ^0.3.0-0"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-web": "0.3.0-rc.4"
+    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh-subprocess": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-web": "0.3.0-rc.4",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
   },
   "dsh": {
     "bundle": {

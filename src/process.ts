@@ -2,10 +2,49 @@ import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
+
+/** Exit facts read from the child process. */
+export interface ProcessOutcome {
+  readonly exitCode?: number | null
+  readonly signal?: string | null
+}
+
+/** Process handle surface consumed by this bundle. */
+export interface ProcessHandle {
+  readonly done: Promise<ProcessOutcome>
+  terminate(): void
+  waitForExit(): Promise<boolean>
+}
+
+/** Subprocess and logging surface consumed by this bundle. */
+export interface ProcessContext {
+  readonly subprocess: {
+    spawn(spec: SubprocessSpawnSpec): ProcessHandle
+  }
+  readonly logger?: {
+    warn?(message: string, ...args: unknown[]): void
+  }
+}
+
+export interface StartOptions {
+  readonly executable: string
+  readonly port: number
+  readonly profile: string
+  readonly configPath?: string
+  readonly startupTimeoutMs: number
+  readonly signal?: AbortSignal
+}
+
+export interface RustxngRuntime {
+  readonly baseURL: string
+  isRunning(): boolean
+  stop(): Promise<void>
+}
 
 /** Fail before spawning when another process already accepts the configured port. */
-async function assertPortFree(port) {
-  await new Promise((resolvePort, reject) => {
+async function assertPortFree(port: number): Promise<void> {
+  await new Promise<void>((resolvePort, reject) => {
     const socket = connect({ host: '127.0.0.1', port })
     const timer = setTimeout(() => {
       socket.destroy()
@@ -16,7 +55,7 @@ async function assertPortFree(port) {
       socket.destroy()
       reject(new Error(`Metasearch port ${port} is already in use`))
     })
-    socket.once('error', (error) => {
+    socket.once('error', (error: NodeJS.ErrnoException) => {
       clearTimeout(timer)
       if (error.code === 'ECONNREFUSED') resolvePort()
       else reject(error)
@@ -25,17 +64,18 @@ async function assertPortFree(port) {
 }
 
 /** Wait between startup health checks, honoring plugin cancellation. */
-function delay(ms, signal) {
-  return new Promise((resolveDelay, reject) => {
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise<void>((resolveDelay, reject) => {
     if (signal?.aborted) {
       reject(new Error('Metasearch startup cancelled'))
       return
     }
-    const onAbort = () => {
+    let timer: NodeJS.Timeout
+    const onAbort = (): void => {
       clearTimeout(timer)
       reject(new Error('Metasearch startup cancelled'))
     }
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       signal?.removeEventListener('abort', onAbort)
       resolveDelay()
     }, ms)
@@ -48,7 +88,7 @@ function delay(ms, signal) {
  * directory and wait for `/healthz`.
  * The returned runtime reports unexpected exit and has one idempotent stop operation.
  */
-export async function startRustxng(ctx, options) {
+export async function startRustxng(ctx: ProcessContext, options: StartOptions): Promise<RustxngRuntime> {
   const { executable, port, profile, configPath, startupTimeoutMs, signal } = options
   const baseURL = `http://127.0.0.1:${port}`
   await assertPortFree(port)
@@ -63,7 +103,7 @@ export async function startRustxng(ctx, options) {
   }
   const argv = [executable, '--bind', '127.0.0.1', '--port', String(port), '--profile', profile]
   if (configPath !== undefined) argv.push('--config', configPath)
-  let handle
+  let handle: ProcessHandle
   try {
     handle = ctx.subprocess.spawn({
       argv,
@@ -83,16 +123,16 @@ export async function startRustxng(ctx, options) {
   }
   let running = true
   let stopped = false
-  let outcome
-  let exitError
+  let outcome: ProcessOutcome | undefined
+  let exitError: unknown
   void handle.done.then(
     (value) => { running = false; outcome = value },
-    (error) => { running = false; exitError = error },
+    (error: unknown) => { running = false; exitError = error },
   )
-  let stopPromise
-  const stop = () => {
+  let stopPromise: Promise<void> | undefined
+  const stop = (): Promise<void> => {
     stopPromise ??= (async () => {
-      let failure
+      let failure: unknown
       try {
         try {
           handle.terminate()
@@ -147,7 +187,7 @@ export async function startRustxng(ctx, options) {
     try {
       await stop()
     } catch (cleanupError) {
-      ctx.logger.warn('dsh-metasearch: failed to stop the metasearch service after startup failure', cleanupError)
+      ctx.logger?.warn?.('dsh-metasearch: failed to stop the metasearch service after startup failure', cleanupError)
     }
     throw error
   }
@@ -160,10 +200,10 @@ export async function startRustxng(ctx, options) {
 }
 
 /** Read at most four bytes of the RustXNG health response, rejecting larger bodies. */
-async function readHealthBody(response) {
+async function readHealthBody(response: Response): Promise<string> {
   if (response.body === null) throw new Error('Metasearch health check returned an empty body')
   const reader = response.body.getReader()
-  const chunks = []
+  const chunks: Uint8Array[] = []
   let total = 0
   for (;;) {
     const { done, value } = await reader.read()

@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { ensureRustxngBinary, parseChecksum, RUSTXNG_VERSION, rustxngAssetName } from '../binary.js'
+import { ensureRustxngBinary, parseChecksum, RUSTXNG_VERSION, rustxngAssetName } from '../src/binary.js'
 
 test('selects the pinned release asset per platform', () => {
   assert.equal(rustxngAssetName('win32', 'x64'), `rustxng-v${RUSTXNG_VERSION}-x86_64-pc-windows-msvc.exe`)

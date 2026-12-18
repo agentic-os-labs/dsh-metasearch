@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import type { Server } from 'node:http'
+import { createServer as createNetServer } from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
-import { startRustxng } from '../process.js'
+import { startRustxng } from '../src/process.js'
 
 test('stop awaits range exit after terminate failure and does not report stopped', async (t) => {
-  const { createServer: createNetServer } = await import('node:net')
   const allocator = createNetServer()
-  await new Promise(resolve => allocator.listen(0, '127.0.0.1', resolve))
-  const port = allocator.address().port
-  await new Promise(resolve => allocator.close(resolve))
-  let server
+  await new Promise<void>(resolve => allocator.listen(0, '127.0.0.1', () => resolve()))
+  const port = (allocator.address() as AddressInfo).port
+  await new Promise<void>(resolve => allocator.close(() => resolve()))
+  let server: Server | undefined
   let waited = false
-  let resolveDone
+  let resolveDone!: (value: unknown) => void
   const handle = {
-    done: new Promise(resolve => { resolveDone = resolve }),
+    done: new Promise<unknown>(resolve => { resolveDone = resolve }),
     terminate() {
       resolveDone({ exitCode: 0, signal: null })
       throw new Error('terminate failed')
@@ -29,8 +31,8 @@ test('stop awaits range exit after terminate failure and does not report stopped
       },
     },
     logger: { warn() {} },
-  }
-  t.after(() => new Promise(resolve => server.close(resolve)))
+  } as unknown as Parameters<typeof startRustxng>[0]
+  t.after(() => new Promise<void>(resolve => { server!.close(() => resolve()) }))
   const runtime = await startRustxng(ctx, { executable: 'unused', profile: 'standard', port, startupTimeoutMs: 1_000 })
   await assert.rejects(runtime.stop(), { message: 'terminate failed' })
   assert.equal(waited, true)

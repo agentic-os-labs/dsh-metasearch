@@ -1,22 +1,29 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { test } from 'node:test'
+import type { TestContext } from 'node:test'
 import { WebError } from '@deepseek-ai/dsh-web'
-import { mapRustxngResponse, RustxngProvider } from '../provider.js'
+import { mapRustxngResponse, RustxngProvider } from '../src/provider.js'
+import type { RustxngProviderOptions } from '../src/provider.js'
 
 /** Start a loopback JSON fixture with an atomically assigned port. */
-async function fixture(t, handler) {
+async function fixture(
+  t: TestContext,
+  handler: (request: IncomingMessage, response: ServerResponse) => void,
+): Promise<string> {
   const server = createServer(handler)
-  await new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
-    server.listen(0, '127.0.0.1', resolve)
+    server.listen(0, '127.0.0.1', () => resolve())
   })
-  t.after(() => new Promise((resolve) => { server.close(() => { resolve() }) }))
+  t.after(() => new Promise<void>((resolve) => { server.close(() => { resolve() }) }))
   const address = server.address()
+  if (address === null || typeof address === 'string') throw new Error('Expected a TCP address')
   return `http://127.0.0.1:${address.port}`
 }
 
-function providerAt(baseURL, overrides = {}) {
+function providerAt(baseURL: string, overrides: Partial<RustxngProviderOptions> = {}): RustxngProvider {
   return new RustxngProvider({
     runtime: { baseURL, isRunning: () => true },
     requestTimeoutMs: 1_000,
@@ -48,14 +55,14 @@ test('maps, deduplicates, and caps sources without surfacing partial engine fail
 
 test('reports a generic notice for legacy engine-error objects when results are empty', () => {
   const result = mapRustxngResponse({ results: [], errors: [{ engine: 'bing', error: 'rate limited' }] }, 10, 800)
-  assert.match(result.content, /Some search engines were unavailable/)
-  assert.doesNotMatch(result.content, /RustXNG|bing|rate limited/)
+  assert.match(result.content ?? '', /Some search engines were unavailable/)
+  assert.doesNotMatch(result.content ?? '', /RustXNG|bing|rate limited/)
 })
 
 test('reports a generic notice when no sources are returned', () => {
   const result = mapRustxngResponse({ results: [], unresponsive_engines: [['wiby', 'Timeout']] }, 10, 800)
-  assert.match(result.content, /Some search engines were unavailable/)
-  assert.doesNotMatch(result.content, /RustXNG|wiby/)
+  assert.match(result.content ?? '', /Some search engines were unavailable/)
+  assert.doesNotMatch(result.content ?? '', /RustXNG|wiby/)
 })
 
 test('returns live RustXNG results through the native provider', async (t) => {
@@ -81,13 +88,13 @@ test('rejects malformed responses and unavailable processes', async (t) => {
     response.writeHead(200, { 'content-type': 'application/json' })
     response.end('{}')
   })
-  await assert.rejects(providerAt(baseURL).search({ query: 'docs' }), (error) => {
+  await assert.rejects(providerAt(baseURL).search({ query: 'docs' }), (error: unknown) => {
     assert.ok(error instanceof WebError)
     assert.equal(error.name, 'WebError')
     assert.equal(error.code, 'WEB_PROVIDER_ERROR')
     return true
   })
-  const stopped = new RustxngProvider({ runtime: { baseURL, isRunning: () => false } })
+  const stopped = providerAt(baseURL, { runtime: { baseURL, isRunning: () => false } })
   await assert.rejects(stopped.search({ query: 'docs' }), { name: 'WebError', code: 'WEB_PROVIDER_UNAVAILABLE' })
 })
 
@@ -108,10 +115,10 @@ test('rejects oversized URLs and bounds title and date text', () => {
   const result = mapRustxngResponse({
     results: [{ url: 'https://example.com', title: '😀'.repeat(600), publishedDate: 'x'.repeat(100) }],
   }, 10, 800, WebError)
-  assert.equal(Array.from(result.sources[0].title).length, 512)
-  assert.equal(Array.from(result.sources[0].publishedAt).length, 64)
-  assert.equal(result.sources[0].title.endsWith('…'), true)
-  assert.equal(result.sources[0].publishedAt.endsWith('…'), true)
+  assert.equal(Array.from(result.sources[0].title ?? '').length, 512)
+  assert.equal(Array.from(result.sources[0].publishedAt ?? '').length, 64)
+  assert.equal(result.sources[0].title?.endsWith('…'), true)
+  assert.equal(result.sources[0].publishedAt?.endsWith('…'), true)
 })
 
 test('stops projecting after the result and total-size caps', () => {

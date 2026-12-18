@@ -2,17 +2,18 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { apply } from '../index.js'
-import { RUSTXNG_VERSION } from '../binary.js'
+import { apply } from '../src/index.js'
+import { RUSTXNG_VERSION } from '../src/binary.js'
 
-async function getPort() {
+async function getPort(): Promise<number> {
   const server = createServer()
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const { port } = server.address()
-  await new Promise(resolve => server.close(resolve))
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()))
+  const { port } = server.address() as AddressInfo
+  await new Promise<void>(resolve => server.close(() => resolve()))
   return port
 }
 
@@ -26,28 +27,28 @@ test('reuses a verified cached binary under the DSH cache directory', async (t) 
   await writeFile(executable, bytes)
   await writeFile(`${executable}.sha256`, `${createHash('sha256').update(bytes).digest('hex')}  stand-in\n`)
 
-  let disposer
-  let argv
+  let disposer!: () => Promise<void>
+  let argv: string[] | undefined
   let registered = false
-  let resolveDone
+  let resolveDone!: (value: unknown) => void
   const handle = {
-    done: new Promise((resolve) => { resolveDone = resolve }),
+    done: new Promise<unknown>((resolve) => { resolveDone = resolve }),
     terminate() { resolveDone({ exitCode: 0, signal: null }) },
     async waitForExit() { return true },
   }
   const ctx = {
-    get(name) {
-      return name === 'dshPath' ? (...segments) => join(cacheBase, ...segments) : undefined
+    get(name: string) {
+      return name === 'dshPath' ? (...segments: string[]) => join(cacheBase, ...segments) : undefined
     },
-    effect(fn) { disposer = fn() },
+    effect(fn: () => () => Promise<void>) { disposer = fn() },
     subprocess: {
-      spawn(spec) { argv = spec.argv; return handle },
+      spawn(spec: { argv: string[] }) { argv = spec.argv; return handle },
     },
     web: {
       registerSearchProvider() { registered = true; return () => {} },
     },
     logger: { error() {}, warn() {} },
-  }
+  } as unknown as Parameters<typeof apply>[0]
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () => new Response('OK', { status: 200 })
   t.after(() => { globalThis.fetch = originalFetch })
@@ -57,7 +58,7 @@ test('reuses a verified cached binary under the DSH cache directory', async (t) 
     await new Promise(resolve => setTimeout(resolve, 10))
   }
   assert.equal(registered, true)
-  assert.equal(argv[0], executable)
-  assert.equal(argv[1], '--bind')
+  assert.equal(argv?.[0], executable)
+  assert.equal(argv?.[1], '--bind')
   await disposer()
 })

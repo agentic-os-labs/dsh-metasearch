@@ -1,22 +1,25 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
-import { apply } from '../index.js'
+import { apply } from '../src/index.js'
 
-async function getPort() {
-  const { createServer } = await import('node:net')
+async function getPort(): Promise<number> {
   const server = createServer()
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const { port } = server.address()
-  await new Promise(resolve => server.close(resolve))
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()))
+  const { port } = server.address() as AddressInfo
+  await new Promise<void>(resolve => server.close(() => resolve()))
   return port
 }
 
 test('reports an unexpected child startup failure without registering a provider', async () => {
-  const errors = []
+  const errors: unknown[][] = []
   let registered = false
   const done = Promise.reject(new Error('child failed'))
   done.catch(() => {})
   const handle = {
+    terminated: false,
+    waited: false,
     done,
     terminate() { this.terminated = true },
     async waitForExit() { this.waited = true; return true },
@@ -25,15 +28,15 @@ test('reports an unexpected child startup failure without registering a provider
     effect() {},
     subprocess: { spawn() { return handle } },
     web: { registerSearchProvider() { registered = true; return () => {} } },
-    logger: { error(...args) { errors.push(args) }, warn() {} },
-  }
+    logger: { error(...args: unknown[]) { errors.push(args) }, warn() {} },
+  } as unknown as Parameters<typeof apply>[0]
   apply(ctx, { port: await getPort(), startupTimeoutMs: 1_000, binary: process.execPath })
   for (let attempt = 0; attempt < 50 && errors.length === 0; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 10))
   }
   assert.equal(registered, false)
   assert.equal(errors.length, 1)
-  assert.match(errors[0][0], /metasearch service startup failed/)
+  assert.match(String(errors[0][0]), /metasearch service startup failed/)
   assert.equal(handle.terminated, true)
   assert.equal(handle.waited, true)
 })
