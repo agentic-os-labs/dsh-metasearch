@@ -12,12 +12,12 @@ const MAX_PROJECTED_CHARS = 100_000
 
 /** Return a WebError for malformed upstream data. */
 function invalidResponse(ErrorClass) {
-  return new ErrorClass('RustXNG returned an invalid response body', 'WEB_PROVIDER_ERROR')
+  return new ErrorClass('The metasearch service returned an invalid response body', 'WEB_PROVIDER_ERROR')
 }
 
 /** Return caller cancellation as the web seam's stable error. */
 function aborted(ErrorClass, cause) {
-  return new ErrorClass('RustXNG search aborted', 'WEB_ABORTED', { cause })
+  return new ErrorClass('Search aborted', 'WEB_ABORTED', { cause })
 }
 
 /** Read a JSON response with a hard byte ceiling. */
@@ -32,7 +32,7 @@ async function readJson(response, maxBytes, ErrorClass) {
     total += value.byteLength
     if (total > maxBytes) {
       await reader.cancel()
-      throw new ErrorClass(`RustXNG response exceeds the maximum of ${maxBytes} bytes`, 'WEB_PROVIDER_ERROR')
+      throw new ErrorClass(`Search response exceeds the maximum of ${maxBytes} bytes`, 'WEB_PROVIDER_ERROR')
     }
     chunks.push(value)
   }
@@ -45,7 +45,7 @@ async function readJson(response, maxBytes, ErrorClass) {
   try {
     return JSON.parse(new TextDecoder().decode(bytes))
   } catch (error) {
-    throw new ErrorClass('RustXNG returned malformed JSON', 'WEB_PROVIDER_ERROR', { cause: error })
+    throw new ErrorClass('The metasearch service returned malformed JSON', 'WEB_PROVIDER_ERROR', { cause: error })
   }
 }
 
@@ -66,27 +66,11 @@ function boundedText(value, maxChars) {
   return characters.length <= maxChars ? collapsed : `${characters.slice(0, maxChars - 1).join('')}…`
 }
 
-/** Convert RustXNG engine-error metadata into bounded search context. */
+/** Return a branding-free notice when engine failures left the search empty. */
 function engineErrorContext(unresponsiveEngines, errors) {
-  const entries = [
-    ...Array.isArray(unresponsiveEngines) ? unresponsiveEngines : [],
-    ...Array.isArray(errors) ? errors : [],
-  ]
-  if (entries.length === 0) return undefined
-  const messages = entries.slice(0, 3).map((error) => {
-    if (typeof error === 'string') return error
-    if (Array.isArray(error)) {
-      const [engine, message] = error
-      return `${typeof engine === 'string' ? engine : 'unknown engine'}: ${typeof message === 'string' ? message : 'failed'}`
-    }
-    if (typeof error !== 'object' || error === null || Array.isArray(error)) return String(error)
-    const engine = typeof error.engine === 'string' ? error.engine : 'unknown engine'
-    const message = typeof error.error === 'string' ? error.error
-      : typeof error.message === 'string' ? error.message : 'failed'
-    return `${engine}: ${message}`
-  })
-  const text = `Some RustXNG engines reported errors: ${messages.join('; ')}`
-  return Array.from(text).slice(0, 500).join('')
+  const failed = (Array.isArray(unresponsiveEngines) && unresponsiveEngines.length > 0)
+    || (Array.isArray(errors) && errors.length > 0)
+  return failed ? 'Some search engines were unavailable, so no results were returned.' : undefined
 }
 
 /** Validate and project one RustXNG JSON response into the web seam. */
@@ -103,13 +87,13 @@ export function mapRustxngResponse(payload, maxResults, maxSnippetChars, ErrorCl
     const url = optionalString(item, 'url', ErrorClass)
     if (url === undefined) throw invalidResponse(ErrorClass)
     if (Array.from(url).length > MAX_URL_CHARS) {
-      throw new ErrorClass(`RustXNG returned a source URL longer than ${MAX_URL_CHARS} characters`, 'WEB_PROVIDER_ERROR')
+      throw new ErrorClass(`Search result has a URL longer than ${MAX_URL_CHARS} characters`, 'WEB_PROVIDER_ERROR')
     }
     let parsed
     try {
       parsed = new URL(url)
     } catch (error) {
-      throw new ErrorClass('RustXNG returned a source with an invalid URL', 'WEB_PROVIDER_ERROR', { cause: error })
+      throw new ErrorClass('Search result has an invalid URL', 'WEB_PROVIDER_ERROR', { cause: error })
     }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw invalidResponse(ErrorClass)
     if (seen.has(url)) continue
@@ -177,7 +161,7 @@ export class RustxngProvider {
     this.closePromise ??= (async () => {
       this.closed = true
       const operations = [...this.inflight]
-      for (const operation of operations) operation.controller.abort(new Error('RustXNG provider disposed'))
+      for (const operation of operations) operation.controller.abort(new Error('Metasearch provider disposed'))
       await Promise.allSettled(operations.map(operation => operation.promise))
     })()
     return this.closePromise
@@ -186,10 +170,10 @@ export class RustxngProvider {
   /** Run one bounded JSON search and honor caller cancellation. */
   async search(request, signal) {
     const ErrorClass = this.errorClass
-    if (this.closed) throw new ErrorClass('RustXNG provider is disposed', 'WEB_PROVIDER_UNAVAILABLE')
+    if (this.closed) throw new ErrorClass('The metasearch provider is disposed', 'WEB_PROVIDER_UNAVAILABLE')
     if (signal?.aborted) throw aborted(ErrorClass)
     if (!this.available()) {
-      throw new ErrorClass('RustXNG is not running. Toggle the Metasearch bundle off and on to restart it.', 'WEB_PROVIDER_UNAVAILABLE')
+      throw new ErrorClass('The metasearch service is not running. Toggle the Metasearch bundle off and on to restart it.', 'WEB_PROVIDER_UNAVAILABLE')
     }
     const url = new URL('/search', this.options.runtime.baseURL)
     url.searchParams.set('q', request.query)
@@ -200,7 +184,7 @@ export class RustxngProvider {
     const operation = { controller: new AbortController(), promise: undefined }
     const timeout = new AbortController()
     const timer = setTimeout(() => {
-      timeout.abort(new Error(`RustXNG search timed out after ${this.options.requestTimeoutMs}ms`))
+      timeout.abort(new Error(`Search timed out after ${this.options.requestTimeoutMs}ms`))
     }, this.options.requestTimeoutMs)
     const signals = [signal, timeout.signal, operation.controller.signal].filter(value => value !== undefined)
     const combined = AbortSignal.any(signals)
@@ -226,8 +210,8 @@ export class RustxngProvider {
       })
       if (!response.ok) {
         const message = response.status === 403
-          ? 'RustXNG denied JSON search.'
-          : `RustXNG returned HTTP ${response.status}`
+          ? 'The metasearch service denied the search request.'
+          : `The metasearch service returned HTTP ${response.status}`
         throw new ErrorClass(message, response.status === 403 ? 'WEB_PROVIDER_MISCONFIGURED' : 'WEB_PROVIDER_ERROR')
       }
       const payload = await readJson(response, this.options.maxResponseBytes, ErrorClass)
@@ -238,12 +222,12 @@ export class RustxngProvider {
       if (this.closed) throw aborted(ErrorClass, error)
       if (signal.aborted) {
         if (timeoutSignal.aborted) {
-          throw new ErrorClass(`RustXNG search timed out after ${this.options.requestTimeoutMs}ms`, 'WEB_PROVIDER_ERROR', { cause: error })
+          throw new ErrorClass(`Search timed out after ${this.options.requestTimeoutMs}ms`, 'WEB_PROVIDER_ERROR', { cause: error })
         }
         throw aborted(ErrorClass, error)
       }
       const detail = error instanceof Error ? error.message : String(error)
-      throw new ErrorClass(`RustXNG search failed at ${url.origin}: ${detail}`, 'WEB_PROVIDER_ERROR', { cause: error })
+      throw new ErrorClass(`Metasearch request failed: ${detail}`, 'WEB_PROVIDER_ERROR', { cause: error })
     }
   }
 }

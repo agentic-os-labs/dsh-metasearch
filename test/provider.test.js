@@ -46,14 +46,16 @@ test('maps, deduplicates, and caps sources without surfacing partial engine fail
   assert.equal(result.content, undefined)
 })
 
-test('accepts legacy engine-error objects', () => {
+test('reports a generic notice for legacy engine-error objects when results are empty', () => {
   const result = mapRustxngResponse({ results: [], errors: [{ engine: 'bing', error: 'rate limited' }] }, 10, 800)
-  assert.match(result.content, /bing: rate limited/)
+  assert.match(result.content, /Some search engines were unavailable/)
+  assert.doesNotMatch(result.content, /RustXNG|bing|rate limited/)
 })
 
-test('reports engine errors when no sources are returned', () => {
+test('reports a generic notice when no sources are returned', () => {
   const result = mapRustxngResponse({ results: [], unresponsive_engines: [['wiby', 'Timeout']] }, 10, 800)
-  assert.match(result.content, /wiby: Timeout/)
+  assert.match(result.content, /Some search engines were unavailable/)
+  assert.doesNotMatch(result.content, /RustXNG|wiby/)
 })
 
 test('returns live RustXNG results through the native provider', async (t) => {
@@ -95,7 +97,7 @@ test('enforces the response byte ceiling', async (t) => {
     response.end(JSON.stringify({ results: [{ url: 'https://example.com', content: 'x'.repeat(100) }] }))
   })
   await assert.rejects(providerAt(baseURL, { maxResponseBytes: 16 }).search({ query: 'docs' }), {
-    name: 'WebError', code: 'WEB_PROVIDER_ERROR', message: 'RustXNG response exceeds the maximum of 16 bytes',
+    name: 'WebError', code: 'WEB_PROVIDER_ERROR', message: 'Search response exceeds the maximum of 16 bytes',
   })
 })
 
