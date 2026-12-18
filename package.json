@@ -4,6 +4,7 @@
   "description": "DSH-managed metasearch with no Docker, Python, or paid search API key",
   "license": "MIT",
   "author": "Agentic OS Labs",
+  "packageManager": "pnpm@11.12.0",
   "keywords": [
     "deepseek",
     "dsh",

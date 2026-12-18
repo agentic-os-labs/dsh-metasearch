@@ -68,6 +68,16 @@ pnpm test
 
 `pnpm test` compiles the tests to `.test-build/` and runs them with Node's test runner. `pnpm typecheck` performs a type-only check. `@deepseek-ai/dsh-web` and `@deepseek-ai/dsh-subprocess` are development dependencies for types; `@deepseek-ai/dsh-web` is also the runtime peer.
 
+## Releasing
+
+GitHub Actions publishes the package when a GitHub release is published. Bump `version` in `package.json`, push a matching `vX.Y.Z` tag and create the release; the `Publish` workflow verifies that the tag matches `package.json`, runs typecheck, tests and the build, then runs `npm publish` through npm trusted publishing (OIDC), so no npm token is stored in the repository. Prerelease versions go to the `next` dist-tag. To retry a release manually:
+
+```powershell
+gh workflow run publish.yml -f tag=v0.1.1
+```
+
+The npm package's trusted publisher must name this repository and the `publish.yml` workflow, with direct publishing allowed.
+
 ## License
 
 The plugin is MIT licensed. RustXNG is downloaded at runtime under its own AGPL-3.0 license; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
