@@ -46,7 +46,7 @@ If download, verification, or startup fails, DSH logs the error and leaves the p
 | `binary` | (unset) | Absolute path to an existing RustXNG executable; skips download and checksum verification |
 | `config` | (unset) | Absolute path to a RustXNG TOML or YAML settings file, passed as `--config` |
 
-Queries go from the local process to its enabled upstream providers. Those providers can rate-limit, return errors, or change results. The `standard` profile requires no API key; `full` can include providers with separate terms or credentials set in a `config` file. Engine-error metadata is returned as search context when present.
+Queries go from the local process to its enabled upstream providers. Those providers can rate-limit, return errors, or change results. Partial engine failures do not appear in a successful search result; when no sources come back, engine errors are returned as search context. The `standard` profile requires no API key; `full` can include providers with separate terms or credentials set in a `config` file.
 
 This bundle changes only the native search provider. The existing HTTP fetch provider and Browser MCP remain separate.
 

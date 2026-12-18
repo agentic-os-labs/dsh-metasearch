@@ -134,7 +134,11 @@ export function mapRustxngResponse(payload, maxResults, maxSnippetChars, ErrorCl
       ...publishedAt !== undefined ? { publishedAt } : {},
     })
   }
-  const content = engineErrorContext(payload.unresponsive_engines, payload.errors)
+  // A partial engine failure is normal for metasearch; only explain engine
+  // errors when the search produced nothing the caller can use.
+  const content = sources.length === 0
+    ? engineErrorContext(payload.unresponsive_engines, payload.errors)
+    : undefined
   return {
     sources,
     truncated,

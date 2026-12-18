@@ -29,7 +29,7 @@ function providerAt(baseURL, overrides = {}) {
   })
 }
 
-test('maps, deduplicates, caps, and reports engine errors', () => {
+test('maps, deduplicates, and caps sources without surfacing partial engine failures', () => {
   const result = mapRustxngResponse({
     results: [
       { url: 'https://example.com/a', title: 'A', content: 'one two three four', publishedDate: '2026-12-12' },
@@ -43,12 +43,17 @@ test('maps, deduplicates, caps, and reports engine errors', () => {
   assert.equal(result.truncated, true)
   assert.equal(result.sources[0].snippet, 'one two…')
   assert.equal(result.sources[0].publishedAt, '2026-12-12')
-  assert.match(result.content, /wikidata: timeout/)
+  assert.equal(result.content, undefined)
 })
 
 test('accepts legacy engine-error objects', () => {
   const result = mapRustxngResponse({ results: [], errors: [{ engine: 'bing', error: 'rate limited' }] }, 10, 800)
   assert.match(result.content, /bing: rate limited/)
+})
+
+test('reports engine errors when no sources are returned', () => {
+  const result = mapRustxngResponse({ results: [], unresponsive_engines: [['wiby', 'Timeout']] }, 10, 800)
+  assert.match(result.content, /wiby: Timeout/)
 })
 
 test('returns live RustXNG results through the native provider', async (t) => {
