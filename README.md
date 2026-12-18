@@ -4,7 +4,7 @@
 [![CI](https://github.com/agentic-os-labs/dsh-metasearch/actions/workflows/ci.yml/badge.svg)](https://github.com/agentic-os-labs/dsh-metasearch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-This bundle adds a DSH-managed metasearch process as the native `web_search` provider. It needs no Docker, Python, or paid search API key. The DSH-facing provider is backend-agnostic; the bundled backend is RustXNG. On activation DSH downloads a pinned standalone RustXNG release for the current platform, verifies its SHA-256 checksum, starts it on loopback, waits for `/healthz`, and registers the `dsh-metasearch` search provider. Disabling the bundle kills the process and removes the provider.
+This bundle adds a DSH-managed metasearch process as the native `web_search` provider. It needs no Docker, Python, or paid search API key. The DSH-facing provider is backend-agnostic; the bundled backend is RustXNG, a Rust rewrite of SearXNG. On activation DSH downloads a pinned standalone RustXNG release for the current platform, verifies its SHA-256 checksum, starts it on loopback, waits for `/healthz`, and registers the `dsh-metasearch` search provider. Disabling the bundle kills the process and removes the provider.
 
 ## Install
 

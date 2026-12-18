@@ -13,6 +13,7 @@
     "metasearch",
     "search",
     "search-provider",
+    "searxng",
     "web-search",
     "typescript",
     "rustxng"
