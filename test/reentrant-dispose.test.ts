@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { apply } from '../src/index.js'
+import { cachedBinaryFixture } from './support.js'
 
 async function getPort(): Promise<number> {
   const server = createServer()
@@ -29,7 +31,11 @@ test('unregisters when disposal reenters provider registration', async (t) => {
     async waitForExit() { waited = true; return true },
   }
   const port = await getPort()
+  const { cacheBase } = await cachedBinaryFixture(t)
   const ctx = {
+    get(name: string) {
+      return name === 'dshPath' ? (...segments: string[]) => join(cacheBase, ...segments) : undefined
+    },
     effect(fn: () => () => Promise<void>) { disposer = fn() },
     subprocess: {
       spawn() {
@@ -48,7 +54,7 @@ test('unregisters when disposal reenters provider registration', async (t) => {
     },
     logger: { error() {}, warn() {} },
   } as unknown as Parameters<typeof apply>[0]
-  apply(ctx, { port, startupTimeoutMs: 1_000, binary: process.execPath })
+  apply(ctx, { port, startupTimeoutMs: 1_000 })
   for (let attempt = 0; attempt < 200 && registered === 0; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 10))
   }

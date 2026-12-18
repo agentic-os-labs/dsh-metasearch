@@ -13,15 +13,15 @@ Plugin metadata is localized for English, Chinese, German, Spanish, French, Japa
 ## Requirements
 
 - DeepSeek Harness 0.2.2-rc.1 or newer, below 0.4.0 (`engines.dsh` is `>=0.2.2-rc.1 <0.4.0-0`; verified live on 0.3.0-rc.4).
-- Network access on the first activation, unless the `binary` option points to an existing RustXNG executable.
+- Network access on first activation (the pinned binary is downloaded into the DSH cache).
 - Supported platforms: Windows x64, macOS x64/arm64, Linux x64/arm64.
 
 ## How it works
 
 - The bundle pins RustXNG `0.70.1`. It downloads the matching standalone binary and `.sha256` sidecar from the project's GitHub release, verifies the binary before execution, and caches both under the DSH `cache` category at `$DSH_HOME/cache/dsh-metasearch/rustxng/0.70.1/` (default `~/.dsh/cache/...`). Later activations reuse the verified cache and need no network for the binary. The plugin directory is never written to, so read-only installs work; the cache follows a custom `DSH_HOME`.
-- The process runs as `rustxng --bind 127.0.0.1 --port <port> --profile <profile>`. A `config` option, when set, adds `--config <path>`. Each activation gets a private temporary working directory under the operating system's temp directory, removed when the process stops.
+- The process runs as `rustxng --bind 127.0.0.1 --port <port> --profile <profile>`. Each activation gets a private temporary working directory under the operating system's temp directory, removed when the process stops.
 - The default `standard` profile requires no search API keys. `clean` serves only local indexes; `full` adds more providers and may require provider permissions or keys. The bundle does not manage provider keys itself.
-- The runtime is a single binary: no Python, virtual environment, package manager, Python dependencies, Docker, or WSL. The bundle does not ship the binary; it downloads the pinned release. Set `binary` to use an offline or locally built copy instead.
+- The runtime is a single binary: no Python, virtual environment, package manager, Python dependencies, Docker, or WSL. The bundle does not ship the binary; it downloads the pinned release.
 - `node_modules/` is excluded from Git and package distribution. Runtime downloads go to the DSH cache directory, not the package directory.
 
 ## Backend
@@ -51,10 +51,8 @@ If download, verification, or startup fails, DSH logs the error and leaves the p
 | `language` | `en` | Language passed to the search request |
 | `safeSearch` | `1` | Safe-search level: `0`, `1`, or `2` |
 | `profile` | `standard` | `standard`, `clean`, or `full` |
-| `binary` | (unset) | Absolute path to an existing RustXNG executable; skips download and checksum verification |
-| `config` | (unset) | Absolute path to a RustXNG TOML or YAML settings file, passed as `--config` |
 
-Queries go from the local process to its enabled upstream providers. Those providers can rate-limit, return errors, or change results. Partial engine failures do not appear in a successful search result; when no sources come back, the search returns a generic engine-unavailable notice without engine or backend names. The `standard` profile requires no API key; `full` can include providers with separate terms or credentials set in a `config` file.
+Queries go from the local process to its enabled upstream providers. Those providers can rate-limit, return errors, or change results. Partial engine failures do not appear in a successful search result; when no sources come back, the search returns a generic engine-unavailable notice without engine or backend names. The `standard` profile requires no API key; `full` can include providers with separate terms or credentials.
 
 This bundle changes only the native search provider. The existing HTTP fetch provider and Browser MCP remain separate.
 

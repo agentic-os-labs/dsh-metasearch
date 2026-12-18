@@ -15,10 +15,7 @@ test('rejects timeout values above the platform timer maximum', () => {
   })
 })
 
-test('rejects a blank configured binary path and an unknown profile', () => {
-  assert.throws(() => apply(ctx, { binary: '   ' }), {
-    message: 'dsh-metasearch: binary must be a non-empty path',
-  })
+test('rejects an unknown profile', () => {
   assert.throws(() => apply(ctx, { profile: 'invalid' } as unknown as MetasearchConfig), {
     message: 'dsh-metasearch: profile must be standard, clean, or full',
   })

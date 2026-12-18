@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { RustxngBackend } from './backends/rustxng/backend.js'
 import { ensureRustxngBinary } from './backends/rustxng/binary.js'
@@ -26,8 +24,6 @@ export interface MetasearchConfig {
   language?: string
   safeSearch?: number
   profile?: Profile
-  binary?: string
-  config?: string
 }
 
 interface ResolvedConfig {
@@ -40,8 +36,6 @@ interface ResolvedConfig {
   language: string
   safeSearch: number
   profile: Profile
-  binary?: string
-  config?: string
 }
 
 /** Default DSH-managed RustXNG process and search settings. */
@@ -70,13 +64,6 @@ function assertPositiveInteger(field: string, value: number): void {
 function assertTimer(field: string, value: number): void {
   if (!Number.isSafeInteger(value) || value < 1 || value > MAX_TIMER_DELAY_MS) {
     throw new Error(`dsh-metasearch: ${field} must be a positive integer no greater than ${MAX_TIMER_DELAY_MS}`)
-  }
-}
-
-/** Require a non-empty path option. */
-function assertPath(field: string, value: string | undefined): void {
-  if (value !== undefined && (typeof value !== 'string' || value.trim().length === 0)) {
-    throw new Error(`dsh-metasearch: ${field} must be a non-empty path`)
   }
 }
 
@@ -111,9 +98,6 @@ export function apply(ctx: Context, config?: MetasearchConfig): void {
   if (typeof resolved.profile !== 'string' || !PROFILES.has(resolved.profile)) {
     throw new Error('dsh-metasearch: profile must be standard, clean, or full')
   }
-  assertPath('binary', resolved.binary)
-  assertPath('config', resolved.config)
-
   const lifetime = new AbortController()
   let runtime: RustxngRuntime | undefined
   let starting: Promise<RustxngRuntime> | undefined
@@ -134,23 +118,11 @@ export function apply(ctx: Context, config?: MetasearchConfig): void {
   })
 
   starting = (async (): Promise<RustxngRuntime> => {
-    let executable: string
-    if (resolved.binary !== undefined) {
-      executable = resolve(resolved.binary)
-      if (!existsSync(executable)) throw new Error(`dsh-metasearch: configured metasearch binary does not exist at ${executable}`)
-    } else {
-      executable = await ensureRustxngBinary(ctx, { root: cacheRoot(ctx), signal: lifetime.signal })
-    }
-    let configPath: string | undefined
-    if (resolved.config !== undefined) {
-      configPath = resolve(resolved.config)
-      if (!existsSync(configPath)) throw new Error(`dsh-metasearch: configured metasearch settings file does not exist at ${configPath}`)
-    }
+    const executable = await ensureRustxngBinary(ctx, { root: cacheRoot(ctx), signal: lifetime.signal })
     return startRustxng(ctx, {
       executable,
       port: resolved.port,
       profile: resolved.profile,
-      configPath,
       startupTimeoutMs: resolved.startupTimeoutMs,
       signal: lifetime.signal,
     })
