@@ -158,7 +158,7 @@ export class RustxngBackend implements SearchBackend {
     const response = await fetch(url, {
       method: 'GET',
       redirect: 'error',
-      headers: { accept: 'application/json', 'user-agent': 'dsh-metasearch/0.1.0' },
+      headers: { accept: 'application/json', 'user-agent': 'dsh-metasearch/0.1.1' },
       signal,
     })
     if (!response.ok) {

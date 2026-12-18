@@ -89,7 +89,7 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
  */
 export async function startRustxng(ctx: ProcessContext, options: StartOptions): Promise<RustxngRuntime> {
   const { executable, port, profile, startupTimeoutMs, signal } = options
-  const baseURL = `http://127.0.0.1:${port}`
+  const baseURL = `http://localhost:${port}`
   await assertPortFree(port)
   const cwd = await mkdtemp(join(tmpdir(), 'dsh-metasearch-'))
   const temporaryDirectory = join(cwd, 'tmp')

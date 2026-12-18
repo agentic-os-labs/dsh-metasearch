@@ -1,6 +1,6 @@
 {
   "name": "dsh-metasearch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DSH-managed metasearch with no Docker, Python, or paid search API key",
   "license": "MIT",
   "author": "Agentic OS Labs",
@@ -30,10 +30,11 @@
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "clean": "node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.json",
     "test": "tsc -p tsconfig.test.json && node --test .test-build/test/*.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
-    "prepack": "tsc -p tsconfig.json"
+    "prepack": "npm run build"
   },
   "exports": {
     ".": {
