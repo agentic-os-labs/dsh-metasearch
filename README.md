@@ -1,10 +1,16 @@
 # dsh-metasearch
 
+[![npm version](https://img.shields.io/npm/v/dsh-metasearch.svg)](https://www.npmjs.com/package/dsh-metasearch)
+[![CI](https://github.com/agentic-os-labs/dsh-metasearch/actions/workflows/ci.yml/badge.svg)](https://github.com/agentic-os-labs/dsh-metasearch/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 This bundle adds a DSH-managed metasearch process as the native `web_search` provider. It needs no Docker, Python, or paid search API key. The DSH-facing provider is backend-agnostic; the bundled backend is RustXNG. On activation DSH downloads a pinned standalone RustXNG release for the current platform, verifies its SHA-256 checksum, starts it on loopback, waits for `/healthz`, and registers the `dsh-metasearch` search provider. Disabling the bundle kills the process and removes the provider.
 
 ## Install
 
 In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally with a version, for example `dsh-metasearch@0.1.0`). For a local checkout, run `pnpm install && pnpm build` first, then install the directory. On first activation DSH downloads the pinned RustXNG binary; a new session then uses it for `web_search`.
+
+If a version was published very recently, enter the exact version (`dsh-metasearch@0.1.0`) so pnpm does not skip that version during its 24-hour freshness window.
 
 npm: <https://www.npmjs.com/package/dsh-metasearch> · Source: <https://github.com/agentic-os-labs/dsh-metasearch>.
 
