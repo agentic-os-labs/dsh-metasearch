@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Metabusca",
+    "description": "Adiciona um processo de metabusca gerenciado pelo DSH como provedor nativo de web_search. Não é necessário Docker, Python ou uma chave de API de pesquisa paga. O binário do serviço é baixado e verificado com SHA-256 na primeira ativação e, em seguida, executado localmente. As consultas vão para os provedores upstream habilitados, que podem limitar a taxa ou retornar erros. Desativar o pacote de plug-ins interrompe o processo e remove o provedor."
+  }
+}

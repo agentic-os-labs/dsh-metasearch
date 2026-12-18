@@ -8,6 +8,8 @@ In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch`
 
 Source: <https://github.com/agentic-os-labs/dsh-metasearch>.
 
+Plugin metadata is localized for English, Chinese, German, Spanish, French, Japanese, Portuguese and Russian.
+
 ## Requirements
 
 - DeepSeek Harness 0.2.2-rc.1 or newer, below 0.4.0 (`engines.dsh` is `>=0.2.2-rc.1 <0.4.0-0`; verified live on 0.3.0-rc.4).

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Métarecherche",
+    "description": "Ajoute un processus de métarecherche géré par DSH comme fournisseur natif de web_search. Docker, Python ou une clé API de recherche payante ne sont pas nécessaires. Le binaire du service est téléchargé et vérifié par SHA-256 lors de la première activation, puis exécuté localement. Les requêtes sont envoyées aux fournisseurs en amont activés, qui peuvent limiter le débit ou renvoyer des erreurs. La désactivation du package de plug-ins arrête le processus et supprime le fournisseur."
+  }
+}

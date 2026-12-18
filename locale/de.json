@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Metasuche",
+    "description": "Fügt einen von DSH verwalteten Metasuche-Prozess als nativen web_search-Anbieter hinzu. Docker, Python oder ein kostenpflichtiger Such-API-Schlüssel sind nicht erforderlich. Die Binärdatei des Dienstes wird beim ersten Aktivieren heruntergeladen und per SHA-256 geprüft und anschließend lokal ausgeführt. Abfragen gehen an die aktivierten vorgelagerten Anbieter, die Anfragen begrenzen oder Fehler zurückgeben können. Das Deaktivieren des Plug-in-Pakets beendet den Prozess und entfernt den Anbieter."
+  }
+}
