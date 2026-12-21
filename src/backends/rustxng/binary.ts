@@ -4,7 +4,7 @@ import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 /** Pinned RustXNG release used by this bundle. */
-export const RUSTXNG_VERSION = '0.71.0-fork.1'
+export const RUSTXNG_VERSION = '1.3.0-fork.1'
 const RELEASE_BASE = `https://github.com/tomsebastiantom/RustXNG/releases/download/v${RUSTXNG_VERSION}`
 
 const TARGETS: Readonly<Record<string, string>> = Object.freeze({
