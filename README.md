@@ -57,6 +57,8 @@ If download, verification, or startup fails, DSH logs the error and leaves the p
 | `language` | `en` | Language passed to the search request |
 | `safeSearch` | `1` | Safe-search level: `0`, `1`, or `2` |
 | `profile` | `standard` | `standard`, `clean`, or `full` |
+| `binaryPath` | none | Absolute path to a locally built RustXNG executable; skips the download |
+| `configPath` | none | Absolute path to a TOML overlay passed as `--config` |
 
 Queries go from the local process to its enabled upstream providers. Those providers can rate-limit, return errors, or change results. Partial engine failures do not appear in a successful search result; when no sources come back, the search returns a generic engine-unavailable notice without engine or backend names. The `standard` profile requires no API key; `full` can include providers with separate terms or credentials.
 

@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { isAbsolute } from 'node:path'
 import { RustxngBackend } from './backends/rustxng/backend.js'
 import { ensureRustxngBinary } from './backends/rustxng/binary.js'
 import { startRustxng } from './backends/rustxng/process.js'
@@ -24,6 +25,10 @@ export interface MetasearchConfig {
   language?: string
   safeSearch?: number
   profile?: Profile
+  /** Absolute path to a locally built RustXNG executable. Skips the download. */
+  binaryPath?: string
+  /** Absolute path to a TOML overlay passed to RustXNG as --config. */
+  configPath?: string
 }
 
 interface ResolvedConfig {
@@ -36,6 +41,8 @@ interface ResolvedConfig {
   language: string
   safeSearch: number
   profile: Profile
+  binaryPath?: string
+  configPath?: string
 }
 
 /** Default DSH-managed RustXNG process and search settings. */
@@ -98,6 +105,16 @@ export function apply(ctx: Context, config?: MetasearchConfig): void {
   if (typeof resolved.profile !== 'string' || !PROFILES.has(resolved.profile)) {
     throw new Error('dsh-metasearch: profile must be standard, clean, or full')
   }
+  for (const field of ['binaryPath', 'configPath'] as const) {
+    const value = resolved[field]
+    if (value === undefined) continue
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new Error(`dsh-metasearch: ${field} must not be blank`)
+    }
+    if (!isAbsolute(value)) {
+      throw new Error(`dsh-metasearch: ${field} must be an absolute path`)
+    }
+  }
   const lifetime = new AbortController()
   let runtime: RustxngRuntime | undefined
   let starting: Promise<RustxngRuntime> | undefined
@@ -118,11 +135,16 @@ export function apply(ctx: Context, config?: MetasearchConfig): void {
   })
 
   starting = (async (): Promise<RustxngRuntime> => {
-    const executable = await ensureRustxngBinary(ctx, { root: cacheRoot(ctx), signal: lifetime.signal })
+    const executable = await ensureRustxngBinary(ctx, {
+      root: cacheRoot(ctx),
+      signal: lifetime.signal,
+      binaryPath: resolved.binaryPath,
+    })
     return startRustxng(ctx, {
       executable,
       port: resolved.port,
       profile: resolved.profile,
+      configPath: resolved.configPath,
       startupTimeoutMs: resolved.startupTimeoutMs,
       signal: lifetime.signal,
     })

@@ -31,6 +31,7 @@ export interface StartOptions {
   readonly executable: string
   readonly port: number
   readonly profile: string
+  readonly configPath?: string
   readonly startupTimeoutMs: number
   readonly signal?: AbortSignal
 }
@@ -88,7 +89,7 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
  * The returned runtime reports unexpected exit and has one idempotent stop operation.
  */
 export async function startRustxng(ctx: ProcessContext, options: StartOptions): Promise<RustxngRuntime> {
-  const { executable, port, profile, startupTimeoutMs, signal } = options
+  const { executable, port, profile, configPath, startupTimeoutMs, signal } = options
   const baseURL = `http://localhost:${port}`
   await assertPortFree(port)
   const cwd = await mkdtemp(join(tmpdir(), 'dsh-metasearch-'))
@@ -101,6 +102,7 @@ export async function startRustxng(ctx: ProcessContext, options: StartOptions): 
     throw error
   }
   const argv = [executable, '--bind', '127.0.0.1', '--port', String(port), '--profile', profile]
+  if (configPath !== undefined) argv.push('--config', configPath)
   let handle: ProcessHandle
   try {
     handle = ctx.subprocess.spawn({

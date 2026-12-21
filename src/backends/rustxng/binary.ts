@@ -95,7 +95,21 @@ async function download(ctx: BinaryContext, root: string, signal: AbortSignal | 
 }
 
 /** Download, verify, and return the pinned RustXNG executable for this platform. */
-export function ensureRustxngBinary(ctx: BinaryContext, { root, signal }: { root: string; signal?: AbortSignal }): Promise<string> {
+export function ensureRustxngBinary(ctx: BinaryContext, {
+  root,
+  signal,
+  binaryPath,
+}: {
+  root: string
+  signal?: AbortSignal
+  binaryPath?: string
+}): Promise<string> {
+  if (binaryPath !== undefined) {
+    if (!existsSync(binaryPath)) {
+      return Promise.reject(new Error(`dsh-metasearch: configured RustXNG binary was not found at ${binaryPath}`))
+    }
+    return Promise.resolve(binaryPath)
+  }
   let pending = pendingDownloads.get(root)
   if (pending === undefined) {
     pending = download(ctx, root, signal)

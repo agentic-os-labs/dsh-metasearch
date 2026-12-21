@@ -34,3 +34,24 @@ test('reuses a cached binary that matches its checksum', async (t) => {
   await writeFile(`${executable}.sha256`, `${hash}  stand-in\n`)
   assert.equal(await ensureRustxngBinary({}, { root }), executable)
 })
+
+test('uses a configured local executable without downloading', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'metasearch-local-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const executable = join(root, process.platform === 'win32' ? 'rustxng.exe' : 'rustxng')
+  await writeFile(executable, 'stand-in executable')
+  assert.equal(
+    await ensureRustxngBinary({}, { root: join(root, 'cache'), binaryPath: executable }),
+    executable,
+  )
+})
+
+test('rejects a missing local executable', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'metasearch-local-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const executable = join(root, 'missing-rustxng')
+  await assert.rejects(
+    ensureRustxngBinary({}, { root: join(root, 'cache'), binaryPath: executable }),
+    { message: `dsh-metasearch: configured RustXNG binary was not found at ${executable}` },
+  )
+})

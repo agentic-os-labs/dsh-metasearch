@@ -20,3 +20,15 @@ test('rejects an unknown profile', () => {
     message: 'dsh-metasearch: profile must be standard, clean, or full',
   })
 })
+
+test('requires absolute paths for local executable and config overrides', () => {
+  assert.throws(() => apply(ctx, { binaryPath: 'rustxng.exe' }), {
+    message: 'dsh-metasearch: binaryPath must be an absolute path',
+  })
+  assert.throws(() => apply(ctx, { configPath: 'settings.toml' }), {
+    message: 'dsh-metasearch: configPath must be an absolute path',
+  })
+  assert.throws(() => apply(ctx, { configPath: '   ' }), {
+    message: 'dsh-metasearch: configPath must not be blank',
+  })
+})
