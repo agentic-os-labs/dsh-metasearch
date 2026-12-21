@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
-import { apply } from '../src/index.js'
+import { apply, BUNDLED_PROFILE_PATH } from '../src/index.js'
 import type { MetasearchConfig } from '../src/index.js'
 
 type ApplyContext = Parameters<typeof apply>[0]
@@ -31,4 +32,9 @@ test('requires absolute paths for local executable and config overrides', () => 
   assert.throws(() => apply(ctx, { configPath: '   ' }), {
     message: 'dsh-metasearch: configPath must not be blank',
   })
+})
+
+test('ships the default fallback profile', () => {
+  assert.equal(existsSync(BUNDLED_PROFILE_PATH), true)
+  assert.match(BUNDLED_PROFILE_PATH, /profiles[\\/]search-fallback\.toml$/)
 })

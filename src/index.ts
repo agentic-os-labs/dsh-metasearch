@@ -58,6 +58,9 @@ function bundledProfilePath(): string {
   return candidates.find(candidate => existsSync(candidate)) ?? candidates[0]
 }
 
+/** The fallback profile shipped with this package. */
+export const BUNDLED_PROFILE_PATH = bundledProfilePath()
+
 /** Default DSH-managed RustXNG process and search settings. */
 const DEFAULT_CONFIG: Readonly<ResolvedConfig> = Object.freeze({
   port: 18_080,
@@ -69,7 +72,7 @@ const DEFAULT_CONFIG: Readonly<ResolvedConfig> = Object.freeze({
   language: 'en',
   safeSearch: 1,
   profile: 'standard',
-  configPath: bundledProfilePath(),
+  configPath: BUNDLED_PROFILE_PATH,
 })
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647
