@@ -1,5 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { isAbsolute } from 'node:path'
+import { existsSync } from 'node:fs'
+import { dirname, isAbsolute, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { RustxngBackend } from './backends/rustxng/backend.js'
 import { ensureRustxngBinary } from './backends/rustxng/binary.js'
 import { startRustxng } from './backends/rustxng/process.js'
@@ -45,6 +47,17 @@ interface ResolvedConfig {
   configPath?: string
 }
 
+const moduleDirectory = dirname(fileURLToPath(import.meta.url))
+
+function bundledProfilePath(): string {
+  const candidates = [
+    join(moduleDirectory, '..', 'profiles', 'search-fallback.toml'),
+    join(moduleDirectory, '..', '..', 'profiles', 'search-fallback.toml'),
+    join(moduleDirectory, 'profiles', 'search-fallback.toml'),
+  ]
+  return candidates.find(candidate => existsSync(candidate)) ?? candidates[0]
+}
+
 /** Default DSH-managed RustXNG process and search settings. */
 const DEFAULT_CONFIG: Readonly<ResolvedConfig> = Object.freeze({
   port: 18_080,
@@ -56,6 +69,7 @@ const DEFAULT_CONFIG: Readonly<ResolvedConfig> = Object.freeze({
   language: 'en',
   safeSearch: 1,
   profile: 'standard',
+  configPath: bundledProfilePath(),
 })
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647

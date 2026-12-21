@@ -1,6 +1,6 @@
 {
   "name": "dsh-metasearch",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "DSH-managed metasearch with no Docker, Python, or paid search API key",
   "license": "MIT",
   "author": "Agentic OS Labs",
@@ -54,7 +54,8 @@
     "locale/*.json",
     "README.md",
     "icon.svg",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "profiles/**"
   ],
   "engines": {
     "dsh": ">=0.2.2-rc.1 <0.4.0-0"

@@ -4,11 +4,11 @@
 [![CI](https://github.com/agentic-os-labs/dsh-metasearch/actions/workflows/ci.yml/badge.svg)](https://github.com/agentic-os-labs/dsh-metasearch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-This bundle adds a DSH-managed metasearch process as the native `web_search` provider. It needs no Docker, Python, or paid search API key. The DSH-facing provider is backend-agnostic; the bundled backend is RustXNG, a Rust rewrite of SearXNG. On activation DSH downloads a pinned standalone RustXNG release for the current platform, verifies its SHA-256 checksum, starts it on loopback, waits for `/healthz`, and registers the `dsh-metasearch` search provider. Disabling the bundle kills the process and removes the provider.
+This bundle adds a DSH-managed metasearch process as the native `web_search` provider. It needs no Docker, Python, or paid search API key. The DSH-facing provider is backend-agnostic; the bundled backend is a RustXNG fork. On activation DSH downloads a pinned standalone RustXNG release for the current platform, verifies its SHA-256 checksum, starts it on loopback, waits for `/healthz`, and registers the `dsh-metasearch` search provider. Disabling the bundle kills the process and removes the provider.
 
 ## Install
 
-In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally with a version, for example `dsh-metasearch@0.1.1`). For a local checkout, run `pnpm install && pnpm build` first, then install the directory. On first activation DSH downloads the pinned RustXNG binary; a new session then uses it for `web_search`.
+In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally with a version, for example `dsh-metasearch@0.2.0`). For a local checkout, run `pnpm install && pnpm build` first, then install the directory. On first activation DSH downloads the pinned RustXNG fork binary; a new session then uses it for `web_search`.
 
 If a version was published very recently, enter the exact version (`dsh-metasearch@0.1.1`) so pnpm does not skip that version during its 24-hour freshness window.
 
@@ -24,9 +24,9 @@ Plugin metadata is localized for English, Chinese, German, Spanish, French, Japa
 
 ## How it works
 
-- The bundle pins RustXNG `0.70.1`. It downloads the matching standalone binary and `.sha256` sidecar from the project's GitHub release, verifies the binary before execution, and caches both under the DSH `cache` category at `$DSH_HOME/cache/dsh-metasearch/rustxng/0.70.1/` (default `~/.dsh/cache/...`). Later activations reuse the verified cache and need no network for the binary. The plugin directory is never written to, so read-only installs work; the cache follows a custom `DSH_HOME`.
-- The process runs as `rustxng --bind 127.0.0.1 --port <port> --profile <profile>`. Each activation gets a private temporary working directory under the operating system's temp directory, removed when the process stops.
-- The default `standard` profile requires no search API keys. `clean` serves only local indexes; `full` adds more providers and may require provider permissions or keys. The bundle does not manage provider keys itself.
+- The bundle pins RustXNG `0.71.0-fork.1`. It downloads the matching standalone binary and `.sha256` sidecar from the fork's GitHub release, verifies the binary before execution, and caches both under the DSH `cache` category at `$DSH_HOME/cache/dsh-metasearch/rustxng/0.71.0-fork.1/` (default `~/.dsh/cache/...`). Later activations reuse the verified cache and need no network for the binary. The plugin directory is never written to, so read-only installs work; the cache follows a custom `DSH_HOME`.
+- The process runs as `rustxng --bind 127.0.0.1 --port <port> --profile <profile> --config <profile-file>`. Each activation gets a private temporary working directory under the operating system's temp directory, removed when the process stops.
+- By default the plugin passes its bundled fallback profile. That profile is keyless-first and requires no search API key. `clean` serves only local indexes; `full` adds more providers and may require provider permissions or keys. Provider keys are optional upgrades; the plugin resolves them from DSH credentials and passes them to the child process.
 - The runtime is a single binary: no Python, virtual environment, package manager, Python dependencies, Docker, or WSL. The bundle does not ship the binary; it downloads the pinned release.
 - `node_modules/` is excluded from Git and package distribution. Runtime downloads go to the DSH cache directory, not the package directory.
 
@@ -58,7 +58,7 @@ If download, verification, or startup fails, DSH logs the error and leaves the p
 | `safeSearch` | `1` | Safe-search level: `0`, `1`, or `2` |
 | `profile` | `standard` | `standard`, `clean`, or `full` |
 | `binaryPath` | none | Absolute path to a locally built RustXNG executable; skips the download |
-| `configPath` | none | Absolute path to a TOML overlay passed as `--config` |
+| `configPath` | bundled fallback profile | Absolute path to a different TOML overlay passed as `--config` |
 
 Queries go from the local process to its enabled upstream providers. Those providers can rate-limit, return errors, or change results. Partial engine failures do not appear in a successful search result; when no sources come back, the search returns a generic engine-unavailable notice without engine or backend names. The `standard` profile requires no API key; `full` can include providers with separate terms or credentials.
 
