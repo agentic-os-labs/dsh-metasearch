@@ -31,6 +31,7 @@ test('reuses a verified cached binary under the DSH cache directory', async (t) 
 
   let disposer!: () => Promise<void>
   let argv: string[] | undefined
+  let spawnedEnv: Record<string, string> | undefined
   let registered = false
   let resolveDone!: (value: unknown) => void
   const handle = {
@@ -40,11 +41,23 @@ test('reuses a verified cached binary under the DSH cache directory', async (t) 
   }
   const ctx = {
     get(name: string) {
-      return name === 'dshPath' ? (...segments: string[]) => join(cacheBase, ...segments) : undefined
+      if (name === 'dshPath') return (...segments: string[]) => join(cacheBase, ...segments)
+      if (name === 'credentials') {
+        return {
+          async resolve(ref: string) {
+            return ref === 'TAVILY_API_KEY' ? { value: 'tvly-test-key' } : undefined
+          },
+        }
+      }
+      return undefined
     },
     effect(fn: () => () => Promise<void>) { disposer = fn() },
     subprocess: {
-      spawn(spec: { argv: string[] }) { argv = spec.argv; return handle },
+      spawn(spec: { argv: string[]; env?: Record<string, string> }) {
+        argv = spec.argv
+        spawnedEnv = spec.env
+        return handle
+      },
     },
     web: {
       registerSearchProvider() { registered = true; return () => {} },
@@ -64,5 +77,6 @@ test('reuses a verified cached binary under the DSH cache directory', async (t) 
   assert.equal(argv?.[1], '--bind')
   assert.equal(argv?.[7], '--config')
   assert.equal(argv?.[8], configPath)
+  assert.equal(spawnedEnv?.TAVILY_API_KEY, 'tvly-test-key')
   await disposer()
 })

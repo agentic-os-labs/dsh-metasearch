@@ -62,6 +62,8 @@ If download, verification, or startup fails, DSH logs the error and leaves the p
 
 Queries go from the local process to its enabled upstream providers. Those providers can rate-limit, return errors, or change results. Partial engine failures do not appear in a successful search result; when no sources come back, the search returns a generic engine-unavailable notice without engine or backend names. The `standard` profile requires no API key; `full` can include providers with separate terms or credentials.
 
+Provider keys are resolved from DSH credentials under `EXA_API_KEY`, `TAVILY_API_KEY`, `PARALLEL_API_KEY`, `FIRECRAWL_API_KEY`, `ANYSEARCH_API_KEY` and `YDC_API_KEY`. When the credentials service is not mounted, the plugin reads the same names from its own process environment. Values are passed only to the RustXNG child process environment and are never written into configuration or search results.
+
 This bundle changes only the native search provider. The existing HTTP fetch provider and Browser MCP remain separate.
 
 ## Development

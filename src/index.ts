@@ -60,7 +60,19 @@ const DEFAULT_CONFIG: Readonly<ResolvedConfig> = Object.freeze({
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647
 const PROFILES = new Set<Profile>(['standard', 'clean', 'full'])
+const PROVIDER_KEY_REFS = [
+  'EXA_API_KEY',
+  'TAVILY_API_KEY',
+  'PARALLEL_API_KEY',
+  'FIRECRAWL_API_KEY',
+  'ANYSEARCH_API_KEY',
+  'YDC_API_KEY',
+] as const
 type PathFunction = (...segments: string[]) => string
+
+interface CredentialsLike {
+  resolve?(ref: string): Promise<{ value?: string } | undefined>
+}
 
 /** Require a positive integer for limits and timeouts. */
 function assertPositiveInteger(field: string, value: number): void {
@@ -81,6 +93,23 @@ function cacheRoot(ctx: Context): string {
   const dshHomePath = ctx.get('dshHomePath') as PathFunction | undefined
   if (typeof dshHomePath === 'function') return dshHomePath('cache', 'dsh-metasearch')
   throw new Error('dsh-metasearch: this DSH profile does not provide dshPath')
+}
+
+/** Resolve provider keys from DSH credentials, with a process-env fallback. */
+async function providerEnvironment(ctx: Context): Promise<Record<string, string>> {
+  const credentials = ctx.get('credentials') as CredentialsLike | undefined
+  const environment: Record<string, string> = {}
+  for (const ref of PROVIDER_KEY_REFS) {
+    try {
+      const value = credentials?.resolve === undefined
+        ? process.env[ref]
+        : (await credentials.resolve(ref))?.value
+      if (value !== undefined && value.trim().length > 0) environment[ref] = value.trim()
+    } catch (error) {
+      ctx.logger.warn(`dsh-metasearch: could not resolve provider credential ${ref}`, error)
+    }
+  }
+  return environment
 }
 
 /**
@@ -135,6 +164,7 @@ export function apply(ctx: Context, config?: MetasearchConfig): void {
   })
 
   starting = (async (): Promise<RustxngRuntime> => {
+    const environment = await providerEnvironment(ctx)
     const executable = await ensureRustxngBinary(ctx, {
       root: cacheRoot(ctx),
       signal: lifetime.signal,
@@ -146,6 +176,7 @@ export function apply(ctx: Context, config?: MetasearchConfig): void {
       profile: resolved.profile,
       configPath: resolved.configPath,
       startupTimeoutMs: resolved.startupTimeoutMs,
+      env: environment,
       signal: lifetime.signal,
     })
   })()
