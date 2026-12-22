@@ -1,6 +1,6 @@
 {
   "name": "dsh-metasearch",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "DSH-managed metasearch with a Settings page for provider API keys and search configuration. No Docker or Python required",
   "license": "MIT",
   "author": "Agentic OS Labs",
@@ -60,10 +60,10 @@
     "client.js"
   ],
   "engines": {
-    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-web": "^0.3.0-rc.4"
+    "@deepseek-ai/dsh-web": "^0.2.2-rc.1 || ^0.2.3-0 || ^0.3.0-0"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "3.20.1"
@@ -87,7 +87,6 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-ui-settings",
-        "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-api-remotes"
       ]

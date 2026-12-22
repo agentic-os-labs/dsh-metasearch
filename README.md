@@ -8,9 +8,9 @@ This bundle adds a DSH-managed metasearch process as the native `web_search` pro
 
 ## Install
 
-In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally with a version, for example `dsh-metasearch@0.3.0`). For a local checkout, run `pnpm install && pnpm build` first, then install the directory. On first activation DSH downloads the pinned RustXNG fork binary; a new session then uses it for `web_search`.
+In DeepSeek Harness choose **Plugins → Add plugin** and enter `dsh-metasearch` (optionally with a version, for example `dsh-metasearch@0.3.1`). For a local checkout, run `pnpm install && pnpm build` first, then install the directory. On first activation DSH downloads the pinned RustXNG fork binary; a new session then uses it for `web_search`.
 
-If a version was published very recently, enter the exact version (`dsh-metasearch@0.3.0`) so pnpm does not skip that version during its 24-hour freshness window.
+If a version was published very recently, enter the exact version (`dsh-metasearch@0.3.1`) so pnpm does not skip that version during its 24-hour freshness window.
 
 npm: <https://www.npmjs.com/package/dsh-metasearch> · Source: <https://github.com/agentic-os-labs/dsh-metasearch>.
 
@@ -18,7 +18,7 @@ Plugin metadata is localized for English, Chinese, German, Spanish, French, Japa
 
 ## Requirements
 
-- DeepSeek Harness 0.3.0-rc.4 or newer, below 0.4.0 (`engines.dsh` is `>=0.3.0-rc.4 <0.4.0-0`; the settings page and live restart were verified on 0.3.0-rc.4).
+- DeepSeek Harness 0.2.2-rc.1 or newer, below 0.4.0 (`engines.dsh` is `>=0.2.2-rc.1 <0.4.0-0`). The required settings and credentials API surfaces were checked against 0.2.2-rc.1; the release was verified live on 0.3.0-rc.4.
 - Network access on first activation (the pinned binary is downloaded into the DSH cache).
 - Supported platforms: Windows x64, macOS x64/arm64, Linux x64/arm64.
 
@@ -98,7 +98,7 @@ pnpm test
 GitHub Actions publishes the package when a GitHub release is published. Bump `version` in `package.json`, push a matching `vX.Y.Z` tag and create the release; the `Publish` workflow verifies that the tag matches `package.json`, runs typecheck, tests and the build, then runs `npm publish` through npm trusted publishing (OIDC), so no npm token is stored in the repository. Prerelease versions go to the `next` dist-tag. To retry a release manually:
 
 ```powershell
-gh workflow run publish.yml -f tag=v0.3.0
+gh workflow run publish.yml -f tag=v0.3.1
 ```
 
 The npm package's trusted publisher must name this repository and the `publish.yml` workflow, with direct publishing allowed.
