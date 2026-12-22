@@ -46,3 +46,57 @@ test('reports an unexpected child startup failure without registering a provider
   assert.equal(handle.terminated, true)
   assert.equal(handle.waited, true)
 })
+
+test('stops a started child when provider registration fails', async (t) => {
+  const errors: unknown[][] = []
+  let spawned = false
+  let terminated = false
+  let waited = false
+  let resolveDone!: (value: unknown) => void
+  const handle = {
+    done: new Promise<unknown>((resolve) => { resolveDone = resolve }),
+    terminate() {
+      terminated = true
+      resolveDone({ exitCode: 0, signal: null })
+    },
+    async waitForExit() {
+      waited = true
+      return true
+    },
+  }
+  const { cacheBase } = await cachedBinaryFixture(t)
+  const ctx = {
+    get(name: string) {
+      return name === 'dshPath' ? (...segments: string[]) => join(cacheBase, ...segments) : undefined
+    },
+    effect() {},
+    subprocess: {
+      spawn() {
+        spawned = true
+        return handle
+      },
+    },
+    web: {
+      registerSearchProvider() {
+        throw new Error('duplicate provider')
+      },
+    },
+    logger: {
+      error(...args: unknown[]) { errors.push(args) },
+      warn() {},
+    },
+  } as unknown as Parameters<typeof apply>[0]
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => new Response('OK', { status: 200 })
+  t.after(() => { globalThis.fetch = originalFetch })
+
+  apply(ctx, { port: await getPort(), startupTimeoutMs: 1_000 })
+  for (let attempt = 0; attempt < 50 && errors.length === 0; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  assert.equal(spawned, true)
+  assert.equal(terminated, true)
+  assert.equal(waited, true)
+  assert.equal(errors.length, 1)
+  assert.match(String(errors[0][0]), /metasearch service startup failed/)
+})

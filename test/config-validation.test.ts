@@ -20,6 +20,18 @@ test('rejects an unknown profile', () => {
   assert.throws(() => apply(ctx, { profile: 'invalid' } as unknown as MetasearchConfig), {
     message: 'dsh-metasearch: profile must be standard, clean, or full',
   })
+  assert.throws(() => apply(ctx, { profile: 1 } as unknown as MetasearchConfig), {
+    message: 'dsh-metasearch: profile must be standard, clean, or full',
+  })
+})
+
+test('rejects non-numeric process fields instead of silently defaulting', () => {
+  assert.throws(() => apply(ctx, { port: '18080' } as unknown as MetasearchConfig), {
+    message: 'dsh-metasearch: port must be a positive integer',
+  })
+  assert.throws(() => apply(ctx, { maxResults: '5' } as unknown as MetasearchConfig), {
+    message: 'dsh-metasearch: maxResults must be a positive integer',
+  })
 })
 
 test('requires absolute paths for local executable and config overrides', () => {

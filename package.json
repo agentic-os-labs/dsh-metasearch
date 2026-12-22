@@ -1,7 +1,7 @@
 {
   "name": "dsh-metasearch",
-  "version": "0.2.0",
-  "description": "DSH-managed metasearch with no Docker, Python, or paid search API key",
+  "version": "0.3.0",
+  "description": "DSH-managed metasearch with a Settings page for provider API keys and search configuration. No Docker or Python required",
   "license": "MIT",
   "author": "Agentic OS Labs",
   "packageManager": "pnpm@11.12.0",
@@ -42,6 +42,7 @@
       "default": "./lib/index.js"
     },
     "./package.json": "./package.json",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
@@ -55,24 +56,41 @@
     "README.md",
     "icon.svg",
     "THIRD_PARTY_NOTICES.md",
-    "profiles/**"
+    "profiles/**",
+    "client.js"
   ],
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.4.0-0"
+    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-web": "^0.2.2-rc.1 || ^0.2.3-0 || ^0.3.0-0"
+    "@deepseek-ai/dsh-web": "^0.3.0-rc.4"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.1"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.1",
     "@deepseek-ai/dsh-subprocess": "0.3.0-rc.4",
     "@deepseek-ai/dsh-web": "0.3.0-rc.4",
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-test-renderer": "^19.3.1",
+    "react": "19.3.1",
+    "react-test-renderer": "19.3.1",
     "typescript": "^7.1.2"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-api-remotes"
+      ]
     }
   }
 }

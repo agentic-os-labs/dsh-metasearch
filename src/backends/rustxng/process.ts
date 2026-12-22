@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -32,6 +32,8 @@ export interface StartOptions {
   readonly port: number
   readonly profile: string
   readonly configPath?: string
+  /** TOML overlay content written into the private runtime directory. */
+  readonly configText?: string
   readonly env?: Readonly<Record<string, string>>
   readonly startupTimeoutMs: number
   readonly signal?: AbortSignal
@@ -90,7 +92,7 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
  * The returned runtime reports unexpected exit and has one idempotent stop operation.
  */
 export async function startRustxng(ctx: ProcessContext, options: StartOptions): Promise<RustxngRuntime> {
-  const { executable, port, profile, configPath, env, startupTimeoutMs, signal } = options
+  const { executable, port, profile, configPath, configText, env, startupTimeoutMs, signal } = options
   const baseURL = `http://localhost:${port}`
   await assertPortFree(port)
   const cwd = await mkdtemp(join(tmpdir(), 'dsh-metasearch-'))
@@ -102,8 +104,18 @@ export async function startRustxng(ctx: ProcessContext, options: StartOptions): 
     await rm(cwd, { recursive: true, force: true })
     throw error
   }
+  let effectiveConfigPath = configPath
+  if (configText !== undefined) {
+    effectiveConfigPath = join(cwd, 'settings.toml')
+    try {
+      await writeFile(effectiveConfigPath, configText, { encoding: 'utf8', mode: 0o600 })
+    } catch (error) {
+      await rm(cwd, { recursive: true, force: true })
+      throw error
+    }
+  }
   const argv = [executable, '--bind', '127.0.0.1', '--port', String(port), '--profile', profile]
-  if (configPath !== undefined) argv.push('--config', configPath)
+  if (effectiveConfigPath !== undefined) argv.push('--config', effectiveConfigPath)
   let handle: ProcessHandle
   try {
     handle = ctx.subprocess.spawn({
