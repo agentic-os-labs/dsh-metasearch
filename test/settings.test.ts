@@ -14,6 +14,10 @@ import type { SearchProviderDescriptor } from '../src/settings.js'
 
 const baseProfileURL = new URL('../../profiles/search-fallback.toml', import.meta.url)
 
+async function readBaseProfile(): Promise<string> {
+  return (await readFile(baseProfileURL, 'utf8')).replace(/\r\n/g, '\n')
+}
+
 function engineBlock(profile: string, name: string): string {
   const pattern = new RegExp(`\\[\\[engines\\]\\]\\r?\\nname = ${JSON.stringify(name)}[\\s\\S]*?(?=\\r?\\n\\[|$)`)
   const match = pattern.exec(profile)
@@ -152,7 +156,7 @@ test('a failing credential resolution is contained and reported', async () => {
 })
 
 test('renderRustxngProfile updates priority, disabled, weight, and timeout while preserving other providers', async () => {
-  const base = await readFile(baseProfileURL, 'utf8')
+  const base = await readBaseProfile()
   const settings = {
     ...RUSTXNG_SEARCH_DEFAULTS,
     providers: [
@@ -176,7 +180,7 @@ test('renderRustxngProfile updates priority, disabled, weight, and timeout while
 })
 
 test('renderRustxngProfile rejects non-positive weights and timeouts', async () => {
-  const base = await readFile(baseProfileURL, 'utf8')
+  const base = await readBaseProfile()
   const settings = {
     ...RUSTXNG_SEARCH_DEFAULTS,
     providers: [
