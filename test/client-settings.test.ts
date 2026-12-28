@@ -218,6 +218,8 @@ test('client bundle registers a localized Metasearch settings section and icon',
     },
   }
 
+  // Dotted service keys remain supported by DSH 0.4's Cordis compatibility
+  // normalization, while colon keys are unknown to the older declared releases.
   assert.deepEqual(Array.from(client.inject), ['slots', 'configForms', 'locale', 'remote', 'remote.credentials'])
   client.apply(ctx)
 

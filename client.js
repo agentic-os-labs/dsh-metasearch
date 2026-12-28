@@ -1122,6 +1122,9 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // DSH 0.2.x-0.3.x only knows the dotted associated-service key, and DSH
+    // 0.4's Cordis still normalizes it to `remote:credentials`. Keeping the
+    // dotted form is what lets this one client bundle cover the full range.
     const inject = ['slots', 'configForms', 'locale', 'remote', 'remote.credentials']
 
     function apply(ctx) {
